@@ -1,0 +1,3 @@
+[submodule "dsh-task-dag"]
+	path = dsh-task-dag
+	url = https://github.com/LeemanCheung/dsh-task-dag.git
