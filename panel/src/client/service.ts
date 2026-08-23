@@ -12,6 +12,7 @@ export interface IPanel {
 export class PanelController implements IPanel {
   #mounted = false
   #title = ''
+  #snapshot: PanelSnapshot = { mounted: false, title: '' }
   #listeners = new Set<() => void>()
 
   mount(): void {
@@ -38,7 +39,7 @@ export class PanelController implements IPanel {
   } {
     const self = this
     return {
-      getSnapshot: () => ({ mounted: self.#mounted, title: self.#title }),
+      getSnapshot: () => self.#snapshot,
       subscribe: (listener) => {
         self.#listeners.add(listener)
         return () => { self.#listeners.delete(listener) }
@@ -47,6 +48,8 @@ export class PanelController implements IPanel {
   }
 
   #notify(): void {
+    if (this.#snapshot.mounted === this.#mounted && this.#snapshot.title === this.#title) return
+    this.#snapshot = { mounted: this.#mounted, title: this.#title }
     for (const listener of this.#listeners) listener()
   }
 }
