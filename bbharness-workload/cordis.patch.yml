@@ -1,0 +1,14 @@
+# Composition overlay installed by `dsh plugin add`. Mounts the Buckyball
+# workload-construction plugin (playbook prompt section plus the
+# buckyball_model_info / buckyball_catalog / buckyball_workload_audit tools)
+# into a dsh profile.
+#
+# The plugin needs the absolute path of a local Buckyball checkout. It reads
+# the `repoPath` config field first and falls back to the BUCKYBALL_REPO
+# environment variable. To pin the path in the profile, edit the inserted row
+# after installation and add:
+#   config:
+#     repoPath: /absolute/path/to/buckyball
+- insert:
+    - id: tool-buckyball
+      name: '@dangosys/dsh-bbharness-workload'
