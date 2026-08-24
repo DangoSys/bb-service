@@ -3,10 +3,8 @@
 # buckyball_model_info / buckyball_catalog / buckyball_workload_audit tools)
 # into a dsh profile.
 #
-# The plugin needs the absolute path of a local Buckyball checkout. It reads
-# the `repoPath` config field first and falls back to the BUCKYBALL_REPO
-# environment variable. To pin the path in the profile, edit the inserted row
-# after installation and add:
+# The plugin needs the absolute path of a local Buckyball checkout. Set it by
+# editing the inserted row after installation and adding:
 #   config:
 #     repoPath: /absolute/path/to/buckyball
 - insert:

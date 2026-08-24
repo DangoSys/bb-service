@@ -25,7 +25,7 @@ export const inject = ['tools', 'systemPrompt']
 /** Buckyball plugin configuration. */
 export interface Config {
   /** Absolute path of the local buckyball repository checkout. */
-  repoPath?: string
+  repoPath: string
   /** HuggingFace fetch timeout in milliseconds. */
   fetchTimeoutMs: number
 }
@@ -37,34 +37,18 @@ export const Config: z<Config> = z.object({
 })
 
 /**
- * Resolve the buckyball checkout: the `repoPath` config field wins, the
- * BUCKYBALL_REPO environment variable is the fallback.
- */
-function resolveRepoPath(config: Config): string {
-  const repoPath = config.repoPath ?? process.env.BUCKYBALL_REPO
-  if (repoPath === undefined || repoPath === '') {
-    throw new Error(
-      'tool-buckyball: set config.repoPath or the BUCKYBALL_REPO environment '
-      + 'variable to the absolute path of the local buckyball checkout',
-    )
-  }
-  return repoPath
-}
-
-/**
  * Register the prompt section and workload tools. Both registries dispose their
  * contributions with the calling fiber, so plain calls suffice here.
  * @param ctx - plugin context.
  * @param config - validated plugin configuration.
  */
 export function apply(ctx: Context, config: Config): void {
-  const resolved = { ...config, repoPath: resolveRepoPath(config) }
   ctx.systemPrompt.section({
     name: 'buckyball:workload',
     order: 60,
-    text: playbookText(resolved.repoPath),
+    text: playbookText(config.repoPath),
   })
-  ctx.tools.register(defineModelInfoTool(resolved))
-  ctx.tools.register(defineCatalogTool(resolved))
-  ctx.tools.register(defineWorkloadAuditTool(resolved))
+  ctx.tools.register(defineModelInfoTool(config))
+  ctx.tools.register(defineCatalogTool(config))
+  ctx.tools.register(defineWorkloadAuditTool(config))
 }

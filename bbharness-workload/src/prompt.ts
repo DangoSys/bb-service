@@ -61,12 +61,7 @@ preserve exports:
 
 \`\`\`bash
 source ${repoPath}/sourceme.sh
-export HF_ENDPOINT="\${HF_ENDPOINT:-https://hf-mirror.com}"
-export NO_PROXY="\${NO_PROXY:+\${NO_PROXY},}hf-mirror.com,.hf-mirror.com"
-export no_proxy="\${NO_PROXY}"
 export HF_HUB_DISABLE_XET=1
-export HF_HUB_ETAG_TIMEOUT="\${HF_HUB_ETAG_TIMEOUT:-30}"
-export HF_HUB_DOWNLOAD_TIMEOUT="\${HF_HUB_DOWNLOAD_TIMEOUT:-120}"
 \`\`\`
 
 sourceme.sh exports the generic Buddy compiler build
@@ -81,8 +76,12 @@ placeholder consistent with the generic build: it only satisfies configure and
 binds nothing at this stage. bbdev's CLI also hard-requires a chip argument;
 drive cmake/python directly instead of bbdev for builds.
 
-Before downloading assets, check mirror reachability and whether HF_TOKEN is
-available without printing its value. Public models may run anonymously.
+Downloads target one HuggingFace endpoint: huggingface.co, or the endpoint
+named by HF_ENDPOINT when the launch environment sets it. Do not default it
+here. Before downloading assets, check that the endpoint is reachable and
+whether HF_TOKEN is available, without printing its value; when neither
+endpoint nor credentials work, stop and report instead of working around it.
+Public models may run anonymously.
 
 ## Construction sequence
 

@@ -25,7 +25,7 @@
 src/index.ts             插件入口与配置
 src/prompt.ts            e2e workload 构建与验收契约
 src/tools/model-info.ts  HuggingFace 元数据/config 查询
-src/tools/catalog.ts     workload 盘点、注册点、分阶段标注的仓库事实
+src/tools/catalog.ts     workload 盘点与注册点
 src/tools/workload-audit.ts 产物、参考、注册与 HANDOFF 终检
 cordis.patch.yml         bundle 组合覆盖层（由 `dsh plugin add` 安装）
 ```
@@ -38,13 +38,12 @@ cd dsh-plugin/
 ./scripts/install-all.sh        # 安装全部 bundle 到 `web` profile
 ```
 
-插件需要本地 Buckyball 检出的绝对路径，二选一设置一次：
+插件需要本地 Buckyball 检出的绝对路径。在 profile 组合中编辑插入的 `tool-buckyball` 行并添加 `config.repoPath`；缺省时插件拒绝启动。
 
-```sh
-export BUCKYBALL_REPO=/absolute/path/to/buckyball
+```yaml
+config:
+  repoPath: /absolute/path/to/buckyball
 ```
-
-或在 profile 组合中编辑插入的 `tool-buckyball` 行并添加 `config.repoPath`。config 字段优先于环境变量。
 
 安装后或修改插件源码后必须重启 `dsh web` 进程：插件模块随进程加载，文件变更在重启前不生效。
 
@@ -56,13 +55,13 @@ export BUCKYBALL_REPO=/absolute/path/to/buckyball
 https://huggingface.co/openai-community/gpt2
 ```
 
-注入的 playbook 负责每个 dsh shell 调用的环境初始化：使用 `hf-mirror.com`、为两种 `NO_PROXY` 形式添加镜像、禁用 Xet、设置元数据/下载超时，并 source `sourceme.sh`（导出本阶段使用的通用 Buddy 编译器构建）。公开模型可匿名访问；gated/私有模型需在 dsh 服务环境中提供 `HF_TOKEN`。
+注入的 playbook 负责每个 dsh shell 调用的环境初始化：source `sourceme.sh`（导出本阶段使用的通用 Buddy 编译器构建）并禁用 Xet。下载指向 `huggingface.co`，或 dsh 服务环境中 `HF_ENDPOINT` 指定的唯一 endpoint；endpoint 不可达会直接报错，不做迂回。公开模型可匿名访问；gated/私有模型需在 dsh 服务环境中提供 `HF_TOKEN`。
 
 ## 配置
 
 | 字段 | 含义 | 默认值 |
 |---|---|---|
-| `repoPath` | 本地 Buckyball 检出绝对路径 | `BUCKYBALL_REPO` 环境变量 |
+| `repoPath` | 本地 Buckyball 检出绝对路径 | （必填） |
 | `fetchTimeoutMs` | 元数据/config 请求超时（毫秒） | `30000` |
 
 e2e 配置硬性要求 `-DBUCKYBALL_WORKLOAD_CHIP` 与 `-DBUCKYBALL_WORKLOAD_CORE`；按通用编译器构建传入占位值 `toy`/`toy`。`compiler/thirdparty/buddy-mlir/build-<core>` 下的 per-core 隔离编译器构建属于后续芯片绑定阶段。

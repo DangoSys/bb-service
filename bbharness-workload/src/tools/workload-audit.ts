@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { readFile, readdir, stat } from 'node:fs/promises'
-import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 
 export interface WorkloadAuditConfig {
@@ -46,20 +46,6 @@ async function names(dir: string): Promise<string[]> {
       .filter(entry => entry.isFile())
       .map(entry => entry.name)
       .sort()
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-    throw error
-  }
-}
-
-async function walk(dir: string): Promise<string[]> {
-  try {
-    const entries = await readdir(dir, { withFileTypes: true })
-    const nested = await Promise.all(entries.map(async entry => {
-      const path = join(dir, entry.name)
-      return entry.isDirectory() ? walk(path) : [path]
-    }))
-    return nested.flat()
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
     throw error
@@ -119,9 +105,7 @@ export function defineWorkloadAuditTool(config: WorkloadAuditConfig) {
       'Read-only final checks for one ModelTest e2e workload at the initial '
       + 'adaptation stage. Verifies generated artifact identity between final '
       + 'and host artifacts, the canonical reference output artifact, the three '
-      + 'registration entries, and HANDOFF.md sections. When buildDir is '
-      + 'supplied it also reports lowering-op evidence, which is informational '
-      + 'only and never gates the result. '
+      + 'registration entries, and HANDOFF.md sections. '
       + 'Call after the <x>-model-build build and the host comparison pass; '
       + 'delivery requires an ACCEPT result.',
     parameters: {
@@ -145,10 +129,6 @@ export function defineWorkloadAuditTool(config: WorkloadAuditConfig) {
         required: true,
         description: 'Full canonical output artifact for the fixed case, absolute or bb-tests-relative',
       },
-      buildDir: {
-        type: 'string',
-        description: 'Optional fresh e2e build directory; when given, lowering-op evidence is reported (informational)',
-      },
     },
     output: {
       schema: { type: 'string' },
@@ -161,9 +141,6 @@ export function defineWorkloadAuditTool(config: WorkloadAuditConfig) {
       const artifactDir = resolveWithin(bbTests, args.artifactDir, 'artifactDir')
       const hostDir = resolveWithin(bbTests, args.hostArtifactDir, 'hostArtifactDir')
       const referenceArtifact = resolveWithin(bbTests, args.referenceArtifact, 'referenceArtifact')
-      const buildDir = args.buildDir === undefined
-        ? undefined
-        : resolveWithin(bbTests, args.buildDir, 'buildDir')
 
       const modelDir = join(
         config.repoPath,
@@ -253,26 +230,6 @@ export function defineWorkloadAuditTool(config: WorkloadAuditConfig) {
           failures.push(`HANDOFF.md is missing sections: ${missing.join(', ')}`)
         } else {
           lines.push('- all five sections present')
-        }
-      }
-
-      lines.push('', '## Lowering evidence (informational, not a stage requirement)')
-      if (buildDir === undefined) {
-        lines.push('- skipped: buildDir not supplied')
-      } else {
-        const loweringRoot = join(buildDir, 'workloads/src/ModelTest/e2e/models/archs/buckyball')
-        const modelSegment = args.model.toLowerCase()
-        const loweringFiles = (await walk(loweringRoot)).filter(path => basename(path).endsWith('.mlir')
-          && path.split(/[\\/]/).some(segment => segment.toLowerCase() === modelSegment)
-          && /(?:loops|buckyball)/.test(basename(path)))
-        let buckyballOps = 0
-        for (const file of loweringFiles) {
-          const content = await readFile(file, 'utf8')
-          buckyballOps += (content.match(/\bbuckyball\.[a-z_]/g) ?? []).length
-        }
-        lines.push(`- files=${loweringFiles.length}; buckyball_ops=${buckyballOps}`)
-        if (loweringFiles.length > 0) {
-          lines.push(`- lowering_class=${buckyballOps > 0 ? 'accelerator' : 'cpu-fallback'}`)
         }
       }
 

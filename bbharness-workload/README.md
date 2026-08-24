@@ -25,7 +25,7 @@ The reference and generated workload must not share the implementation being tes
 src/index.ts             plugin entry and configuration
 src/prompt.ts            e2e workload construction and validation contract
 src/tools/model-info.ts  HuggingFace metadata/config lookup
-src/tools/catalog.ts     workload survey, registration points, stage-labeled repo facts
+src/tools/catalog.ts     workload survey and registration points
 src/tools/workload-audit.ts final artifact, reference, registration, and HANDOFF checks
 cordis.patch.yml         bundle composition overlay (installed by `dsh plugin add`)
 ```
@@ -38,13 +38,12 @@ cd dsh-plugin/
 ./scripts/install-all.sh        # installs every bundle into the `web` profile
 ```
 
-The plugin needs the absolute path of a local Buckyball checkout. Set it once, either way:
+The plugin needs the absolute path of a local Buckyball checkout. Edit the inserted `tool-buckyball` row in the profile composition and add `config.repoPath`; the plugin refuses to start without it.
 
-```sh
-export BUCKYBALL_REPO=/absolute/path/to/buckyball
+```yaml
+config:
+  repoPath: /absolute/path/to/buckyball
 ```
-
-or edit the inserted `tool-buckyball` row in the profile composition and add `config.repoPath`. The config field wins over the environment variable.
 
 Restart any running `dsh web` process after installing or after changing the plugin source: the plugin module is loaded into the process and file changes do not take effect until a restart.
 
@@ -56,13 +55,13 @@ Select a preset/profile that mounts the plugin, then send only the model link, f
 https://huggingface.co/openai-community/gpt2
 ```
 
-The injected playbook owns project initialization for every dsh shell call. It uses `hf-mirror.com`, adds the mirror to both `NO_PROXY` forms, disables Xet, sets metadata/download timeouts, and sources `sourceme.sh`, which exports the generic Buddy compiler build this stage uses. `HF_TOKEN` is optional for public models and must be present in the dsh service environment for gated/private models.
+The injected playbook owns environment initialization for every dsh shell call: it sources `sourceme.sh` (which exports the generic Buddy compiler build this stage uses) and disables Xet. Downloads go to `huggingface.co`, or to the single endpoint named by `HF_ENDPOINT` in the dsh service environment; an unreachable endpoint fails loudly instead of being worked around. `HF_TOKEN` is optional for public models and must be present in the dsh service environment for gated/private models.
 
 ## Configuration
 
 | Field | Meaning | Default |
 |---|---|---|
-| `repoPath` | Absolute local Buckyball checkout | `BUCKYBALL_REPO` env var |
+| `repoPath` | Absolute local Buckyball checkout | (required) |
 | `fetchTimeoutMs` | Metadata/config request timeout in milliseconds | `30000` |
 
 The e2e configure hard-requires `-DBUCKYBALL_WORKLOAD_CHIP` and `-DBUCKYBALL_WORKLOAD_CORE`; pass `toy`/`toy` as the placeholder consistent with the generic compiler build. Per-core isolated compiler builds under `compiler/thirdparty/buddy-mlir/build-<core>` belong to the later chip-binding stage.
