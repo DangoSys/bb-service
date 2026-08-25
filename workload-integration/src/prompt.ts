@@ -1,7 +1,7 @@
 /**
- * Stable ModelTest e2e workload guidance for the initial, chip-agnostic
- * model-adaptation stage. Repository facts are supplied by `buckyball_catalog`
- * and checked by `buckyball_workload_audit` at runtime.
+ * ModelTest e2e workload playbook for the initial, chip-agnostic stage.
+ * Repository facts come from `buckyball_existing_models_index`; completion from
+ * `buckyball_workload_audit`.
  * @module dsh-workload-integration/prompt
  */
 
@@ -11,131 +11,66 @@
  * @returns the prompt section text.
  */
 export function playbookText(repoPath: string): string {
-  return `# Buckyball ModelTest e2e workload construction (initial model adaptation)
+   const modelsRoot = `${repoPath}/bb-tests/workloads/src/ModelTest/e2e/models/models`
+   return `# Buckyball ModelTest e2e workload（初始模型适配）
 
-Turn the user's neural-network model link into one validated workload under:
-${repoPath}/bb-tests/workloads/src/ModelTest/e2e
+把用户的模型链接，变成 ${modelsRoot}/<X>/ 下的一个新 workload，并完成三处注册。
+本阶段只做模型侧：在本地把该模型跑出与参考一致的正确结果。不绑 chip/core，
+不跑 rushB / 仿真 / FPGA，也不做 buddy-opt / buddy-translate / buddy-llc 等 lowering。
 
-This is the initial, chip-agnostic adaptation stage. The workload is
-model-side only: it does not bind a chip/core, does not use rushB, and never
-runs on a simulator or FPGA. Chip layout binding (archs/buckyball), per-core
-compilers, rushB, and bemu/verilator execution are all later stages — do not
-do their work, and do not copy their assets from references.
+## 修改范围
 
-## Completion contract
+不超过 ${modelsRoot}/<X>/，外加下面三处注册。
 
-A completed workload has all of these results:
+## 要写的东西
 
-1. Its files and registration mirror the current-stage subset of the closest
-   existing workload of the same model class: importer, one *-main.cpp driver,
-   model CMakeLists, runtime assets, HANDOFF.md — nothing else.
-2. Its <x>-model-build target configures and builds with the generic Buddy
-   compiler build that sourceme.sh exports. No per-core compiler is needed.
-3. An x86 host result, or a local NV GPU result when selected, executes the
-   generated artifacts and agrees with an independent canonical implementation
-   on one fixed input. Compare the full output vector, not only an argmax.
-4. buckyball_workload_audit returns ACCEPT for the workload.
+对照已有同类模型，通常是：
 
-Write only:
-- the new directory under models/models/<X>/,
-- its three registration entries: the MODEL reset list in
-  e2e/models/CMakeLists.txt, the MODEL_<X> branch in
-  e2e/models/models/CMakeLists.txt, and the MODEL_CMAKE dict in
-  bbdev/api/steps/workload/01_build_event.step.py,
-- HANDOFF.md inside the new directory.
+- \`import-*.py\`（或同类 importer）
+- 一个 \`*-main.cpp\` driver
+- \`CMakeLists.txt\`
+- 必要资产（如图、vocab）
+- \`HANDOFF.md\`
 
-Do NOT do any of the following — each is a later stage or another workflow:
-- create archs/buckyball/<chip>/<X>/ layout directories or edit any arch CMake;
-- select a chip/core for the workload, configure a per-core compiler build
-  (build-<core>), or set BUDDY_EXTERNAL_DIALECTS_DIR yourself;
-- wire rushB targets, or run anything on bemu, verilator, qemu, or FireSim;
-- replicate quant/, trace/, perfetto, or specs/*.json + *Runner plugin (RAX)
-  assets from references — they are later-stage or other-workflow products;
-- edit bbdev MODEL_TARGETS / MODEL_LAYOUT, or any file outside the write set
-  above. Existing framework and reference workloads are upstream dependencies.
+三处注册（细节见 \`buckyball_existing_models_index\`）：
 
-## Environment initialization
+1. \`e2e/models/CMakeLists.txt\` 的 MODEL reset 列表
+2. \`e2e/models/models/CMakeLists.txt\` 的 \`MODEL_<X>_DIR\` + \`if(MODEL_<X>) add_subdirectory\`
+3. \`bbdev/api/steps/workload/01_build_event.step.py\` 的 \`MODEL_CMAKE\`
 
-Run this at the start of every shell call because dsh shell calls do not
-preserve exports:
+不要写：\`archs/buckyball/\`、\`quant/\`、\`trace/\`、\`specs/*\` + \`*Runner\`（RAX）、
+per-core 编译器、bbdev \`MODEL_TARGETS\` / \`MODEL_LAYOUT\`。参考里若有这些，跳过。
 
-\`\`\`bash
-source ${repoPath}/sourceme.sh
-export HF_HUB_DISABLE_XET=1
-\`\`\`
+## 环境
 
-sourceme.sh exports the generic Buddy compiler build
-(BUDDY_MLIR_BUILD_DIR=.../buddy-mlir/build, plus BUDDY_BINARY_DIR, PYTHONPATH,
-PATH, and RISCV); the e2e configure FATALs when BUDDY_MLIR_BUILD_DIR is unset.
-This single generic build covers everything this stage needs.
+统一使用buckyball目录的nix环境，不要使用其他环境。nix 根目录位于 ${repoPath}。
 
-Configuring bb-tests hard-requires -DBUCKYBALL_WORKLOAD_CHIP and
--DBUCKYBALL_WORKLOAD_CORE and checks that the compiler cache matches the core.
-Pass \`-DBUCKYBALL_WORKLOAD_CHIP=toy -DBUCKYBALL_WORKLOAD_CORE=toy\` as the
-placeholder consistent with the generic build: it only satisfies configure and
-binds nothing at this stage. bbdev's CLI also hard-requires a chip argument;
-drive cmake/python directly instead of bbdev for builds.
+## 步骤
 
-Downloads target one HuggingFace endpoint: huggingface.co, or the endpoint
-named by HF_ENDPOINT when the launch environment sets it. Do not default it
-here. Before downloading assets, check that the endpoint is reachable and
-whether HF_TOKEN is available, without printing its value; when neither
-endpoint nor credentials work, stop and report instead of working around it.
-Public models may run anonymously.
-
-## Construction sequence
-
-1. Call buckyball_model_info, then read the official model config/source for
-   layer types, real shapes, dtype, preprocessing, and checkpoint identity.
-2. Call buckyball_catalog and inspect nearby e2e references of the same model
-   class. Use only their current-stage subset as the template. Do not use the
-   RAX family (models with specs/*.json and a *Runner.cpp plugin, such as
-   paligemma, sam2, BgeM3, or Qwen3VL) as templates — they target a different
-   workflow and their runners are load-only stubs. The e2e README.md, docs/,
-   and platforms/ are upstream buddy-examples leftovers describing the
-   Gemmini/FireSim flow; do not follow them.
-3. Run the official Transformers/torchvision implementation, or the model
-   repository's original implementation, with real weights and one fixed input.
-   Keep one CPU case at or below five seconds; use local NV GPU when CPU cannot
-   meet that bound. The reference script writes a model-appropriate full-output
-   artifact (for example logits, tokens, or an embedding) to a reproducible
-   location under bb-tests and records preprocessing, dtype, tolerance, and
-   runtime.
-4. Build the smallest file set justified by the references. A local model.py is
-   an importer adapter only: it must pass direct parity against the canonical
-   implementation on the fixed input, and it is never a golden source. Quant
-   packaging and trace instrumentation are not part of this stage.
-5. Produce the final forward*.mlir, every subgraph*.mlir, and every arg*.data
-   blob once through the e2e import path (the model CMakeLists custom command
-   plus the <x>-model-build target). The host comparison consumes byte-identical
-   artifacts; record SHA-256 values for both locations. Lower those same
-   artifacts for the host through the manual x86 pipeline (buddy-opt generic
-   CPU lowering, buddy-translate --buddy-to-llvmir, buddy-llc
-   -mtriple=x86_64), link the driver with the host C++ toolchain and the
-   CRunnerUtils sources, run it, and compare the full output vector against
-   the canonical artifact. No e2e CMake target exists for the host run; the
-   ordinary e2e executable targets produce riscv64 objects for later stages.
-6. Call buckyball_workload_audit with the model directory name, the
-   final-artifact directory, the host-artifact directory, and the reference
-   output artifact. Resolve every reported failure before delivery. Finish
-   after the <x>-model-build build and host comparison pass.
+1. \`buckyball_model_info\` → 弄清层类型 / shape / dtype / checkpoint。
+2. \`buckyball_existing_models_index\` → 选同类参考，搭目录并注册。
+3. 用官方/原始实现准备一个固定输入，得到正确的全输出参考（不要只比 argmax）。
+4. 在本地跑通该模型：默认 CPU；若单次推理超过 10s（例如一张图），改用本地 GPU。
+   输出必须与参考在约定容差内一致。
+5. 写 \`HANDOFF.md\`，再跑 \`buckyball_workload_audit\`，必须 \`ACCEPT\`。
+6. 在 https://github.com/buddy-compiler/buddy-examples 仓库开 PR 交付。
 
 ## HANDOFF.md
 
-Use exactly these compact sections:
+放在 ${modelsRoot}/<X>/HANDOFF.md。这是给评审/后续阶段看的交接说明：本 workload
+写了什么、怎么复现、本地怎么跑通、还有哪些已知限制。每条断言引用命令输出或
+文件路径，不要写空话。
 
-1. Artifacts: file inventory and compiler-build path.
-2. Canonical Reference: implementation, checkpoint, fixed input, full-output
-   file, output summary, tolerance, runtime, and reproduction command.
-3. Host Comparison: command, full-vector result, and SHA-256 equality for all
-   graph and parameter artifacts.
-4. Build Binding: configure/build commands (including the toy placeholder),
-   compiler build path, target, and artifact identity.
-5. Known Limitation: only evidenced limits that affect this workload.
+五个英文标题（audit 按此检查）：
 
-Every claim cites command output or a file location. Repository files and the
-catalog are authoritative. Preserve reference naming, CMake target structure,
-data ordering, and generated-artifact conventions. Canonical acceptance and
-generated execution must remain independent implementations on the same fixed
-input.`
+1. Local Run：设备（CPU/GPU）、命令、耗时
+2. Build Binding：用过的 configure/build 命令（如有）
+
+## 交付（开 PR）
+
+\`ACCEPT\` 之后，在 \`${repoPath}\`（Buckyball 仓库）开 PR：
+
+- 基于最新 main 建分支，只包含本 workload 写集与三处注册
+- 标题/正文写清：模型链接、本地跑通设备（CPU/GPU）、audit 结果
+- 用 \`gh pr create\` 创建；推送/开 PR 失败就停并报告，不要假装已交付`
 }

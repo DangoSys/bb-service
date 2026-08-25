@@ -67,16 +67,15 @@ export function defineModelInfoTool(config: ModelInfoConfig) {
   return defineTool({
     name: 'buckyball_model_info',
     description:
-      'Fetch a HuggingFace model\'s metadata and config.json. Use this FIRST when the user '
-      + 'gives a model link: the config reveals the layer types and dimensions you must map '
-      + 'onto an existing Buckyball compiler target. Accepts a full URL or a bare model id. '
-      + 'Requests go to HF_ENDPOINT (default https://huggingface.co) and authenticate with '
-      + 'the ambient HF_TOKEN when one is set; any fetch failure is reported as an error.',
+      '拉取 HuggingFace 模型的 metadata 与 config.json。用户给出模型链接时优先调用：'
+      + 'config 给出必须映射到既有 Buckyball 编译器目标的层类型与维度。接受完整 URL'
+      + '或裸 model id。请求发往 HF_ENDPOINT（默认 https://huggingface.co），若环境'
+      + '已设 HF_TOKEN 则带上鉴权；任何拉取失败都以错误返回。',
     parameters: {
       model: {
         type: 'string',
         required: true,
-        description: 'HuggingFace model id (e.g. "timm/resnet50") or full URL',
+        description: 'HuggingFace model id（如 "timm/resnet50"）或完整 URL',
       },
     },
     output: {

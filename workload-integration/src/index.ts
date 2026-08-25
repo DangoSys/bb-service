@@ -3,7 +3,7 @@
  *
  * Contributes the domain playbook as a system-prompt section plus three tools:
  * `buckyball_model_info` (fetch a HuggingFace model's config),
- * `buckyball_catalog` (ground truth scan of the local buckyball repo), and
+ * `buckyball_existing_models_index` (list existing local e2e models), and
  * `buckyball_workload_audit` (read-only completion checks for the workload).
  * The agent uses those facts to construct and validate one ModelTest e2e
  * workload; this plugin supplies knowledge and repository grounding.
@@ -16,13 +16,12 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { playbookText } from './prompt.ts'
 import { defineModelInfoTool } from './tools/model-info.ts'
-import { defineCatalogTool } from './tools/catalog.ts'
+import { defineExistingModelsIndexTool } from './tools/existing-models-index.ts'
 import { defineWorkloadAuditTool } from './tools/workload-audit.ts'
 
 export const name = 'tool-workload-integration'
 export const inject = ['tools', 'systemPrompt']
 
-/** Buckyball plugin configuration. */
 export interface Config {
   /** Absolute path of the local buckyball repository checkout. */
   repoPath: string
@@ -49,6 +48,6 @@ export function apply(ctx: Context, config: Config): void {
     text: playbookText(config.repoPath),
   })
   ctx.tools.register(defineModelInfoTool(config))
-  ctx.tools.register(defineCatalogTool(config))
+  ctx.tools.register(defineExistingModelsIndexTool(config))
   ctx.tools.register(defineWorkloadAuditTool(config))
 }

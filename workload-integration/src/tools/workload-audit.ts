@@ -4,8 +4,6 @@
  * @module dsh-workload-integration/tools/workload-audit
  */
 
-import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -61,16 +59,6 @@ async function readText(path: string): Promise<string | undefined> {
   }
 }
 
-async function sha256(path: string): Promise<string> {
-  return new Promise((resolveHash, reject) => {
-    const hash = createHash('sha256')
-    const stream = createReadStream(path)
-    stream.on('error', reject)
-    stream.on('data', chunk => hash.update(chunk))
-    stream.on('end', () => resolveHash(hash.digest('hex')))
-  })
-}
-
 /** Case- and punctuation-insensitive model key: "MiniMaxH3FL2VA" → "minimaxh3fl2va". */
 function normalizeModelKey(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -92,7 +80,7 @@ function modelCmakeEntries(content: string): string[] {
 const HANDOFF_SECTIONS = [
   'Artifacts',
   'Canonical Reference',
-  'Host Comparison',
+  'Local Run',
   'Build Binding',
   'Known Limitation',
 ]
@@ -102,32 +90,19 @@ export function defineWorkloadAuditTool(config: WorkloadAuditConfig) {
   return defineTool({
     name: 'buckyball_workload_audit',
     description:
-      'Read-only final checks for one ModelTest e2e workload at the initial '
-      + 'adaptation stage. Verifies generated artifact identity between final '
-      + 'and host artifacts, the canonical reference output artifact, the three '
-      + 'registration entries, and HANDOFF.md sections. '
-      + 'Call after the <x>-model-build build and the host comparison pass; '
-      + 'delivery requires an ACCEPT result.',
+      '对一个初始适配阶段的 ModelTest e2e workload 做只读终检：模型目录存在、'
+      + 'canonical 参考输出产物存在、三处注册项齐全、HANDOFF.md 含规定小节。'
+      + '在本地 CPU（或超时后的 GPU）跑通并与参考对齐之后调用；交付要求 ACCEPT。',
     parameters: {
       model: {
         type: 'string',
         required: true,
-        description: 'New models/models directory name, for example "MobileNetV2"',
-      },
-      artifactDir: {
-        type: 'string',
-        required: true,
-        description: 'Final forward*.mlir/subgraph*.mlir/arg*.data directory, absolute or bb-tests-relative',
-      },
-      hostArtifactDir: {
-        type: 'string',
-        required: true,
-        description: 'Host comparison copy of the final generated artifacts, absolute or bb-tests-relative',
+        description: '新建的 models/models 目录名，例如 "MobileNetV2"',
       },
       referenceArtifact: {
         type: 'string',
         required: true,
-        description: 'Full canonical output artifact for the fixed case, absolute or bb-tests-relative',
+        description: '固定用例的完整 canonical 输出产物路径，绝对路径或相对 bb-tests',
       },
     },
     output: {
@@ -138,8 +113,6 @@ export function defineWorkloadAuditTool(config: WorkloadAuditConfig) {
       if (!isSafeModelName(args.model)) throw new Error(`invalid model directory name: ${args.model}`)
 
       const bbTests = resolve(config.repoPath, 'bb-tests')
-      const artifactDir = resolveWithin(bbTests, args.artifactDir, 'artifactDir')
-      const hostDir = resolveWithin(bbTests, args.hostArtifactDir, 'hostArtifactDir')
       const referenceArtifact = resolveWithin(bbTests, args.referenceArtifact, 'referenceArtifact')
 
       const modelDir = join(
@@ -154,29 +127,14 @@ export function defineWorkloadAuditTool(config: WorkloadAuditConfig) {
         return `${lines.join('\n')}\n\nresult: REQUIRES FIX\n- missing workload directory: ${modelDir}`
       }
 
-      const artifactNames = await names(artifactDir)
-      const artifacts = artifactNames.filter(name => /^forward[\w.-]*\.mlir$/.test(name)
-        || /^subgraph[\w.-]*\.mlir$/.test(name) || /^arg\d+[\w.-]*\.data$/.test(name))
-      lines.push('', '## Artifact identity')
-      if (artifacts.length === 0) {
-        failures.push(`no generated graph or parameter artifacts in ${artifactDir}`)
-      }
-      for (const artifact of artifacts) {
-        const source = join(artifactDir, artifact)
-        const host = join(hostDir, artifact)
-        if (!await exists(host)) {
-          failures.push(`host comparison is missing ${artifact}`)
-          continue
-        }
-        const [sourceHash, hostHash] = await Promise.all([sha256(source), sha256(host)])
-        lines.push(`- ${artifact}: final=${sourceHash}; host=${hostHash}`)
-        if (sourceHash !== hostHash) failures.push(`host comparison differs from final artifact: ${artifact}`)
-      }
+      lines.push('', '## Model directory')
+      lines.push(`- ${modelDir}: ${sourceNames.length} files`)
 
       lines.push('', '## Canonical reference')
       const referenceName = relative(bbTests, referenceArtifact)
-      lines.push(`- ${referenceName}: ${await exists(referenceArtifact) ? 'present' : 'missing'}`)
-      if (!await exists(referenceArtifact)) failures.push(`canonical full-output artifact is missing: ${referenceName}`)
+      const referencePresent = await exists(referenceArtifact)
+      lines.push(`- ${referenceName}: ${referencePresent ? 'present' : 'missing'}`)
+      if (!referencePresent) failures.push(`canonical full-output artifact is missing: ${referenceName}`)
 
       lines.push('', '## Registration')
       const modelKey = normalizeModelKey(args.model)

@@ -1,9 +1,8 @@
 /**
- * `buckyball_catalog` reports the repository facts needed by the initial
- * ModelTest e2e workload stage: existing workloads with stage-relevant
- * traits, and the exact registration points a new workload must touch.
- * Missing directories throw; later-stage chip/compiler facts are out of scope.
- * @module dsh-workload-integration/tools/catalog
+ * `buckyball_existing_models_index` lists existing ModelTest e2e models and the
+ * registration points a new workload must touch. Missing directories throw;
+ * later-stage chip/compiler facts are out of scope.
+ * @module dsh-workload-integration/tools/existing-models-index
  */
 
 import { readdir } from 'node:fs/promises'
@@ -11,20 +10,18 @@ import { join } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 
 /** Plugin config slice this tool needs. */
-export interface CatalogConfig {
+export interface ExistingModelsIndexConfig {
   /** Absolute path of the local buckyball repository checkout. */
   repoPath: string
 }
 
-/** Build the `buckyball_catalog` tool definition. */
-export function defineCatalogTool(config: CatalogConfig) {
+/** Build the `buckyball_existing_models_index` tool definition. */
+export function defineExistingModelsIndexTool(config: ExistingModelsIndexConfig) {
   return defineTool({
-    name: 'buckyball_catalog',
+    name: 'buckyball_existing_models_index',
     description:
-      'Survey the local repository for the initial ModelTest e2e workload stage: '
-      + 'existing workloads with stage-relevant traits and the exact registration '
-      + 'points a new workload must touch. Use it to pick the closest reference '
-      + 'workload of the same model class and to register the new workload correctly.',
+      '列出本地已有 ModelTest e2e 模型及其粗特征，并给出新 workload 必须改动的'
+      + '精确注册点。用于挑选同类最近邻参考，并正确完成新 workload 的注册。',
     parameters: {},
     output: {
       schema: { type: 'string' },
@@ -41,7 +38,7 @@ export function defineCatalogTool(config: CatalogConfig) {
         .map(entry => entry.name)
         .sort()
 
-      const out = [`repo: ${config.repoPath}`, '', '## Existing ModelTest e2e workloads']
+      const out = [`repo: ${config.repoPath}`, '', '## Existing ModelTest e2e models']
       for (const model of models) {
         const entries = await readdir(join(modelsDir, model), { withFileTypes: true })
         const traits = [
