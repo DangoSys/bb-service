@@ -2,7 +2,7 @@
  * Buckyball workload-construction capability for the DeepSeek Harness.
  *
  * Contributes the domain playbook as a system-prompt section plus three tools:
- * `buckyball_model_info` (fetch a HuggingFace model's config),
+ * `buckyball_model_info` (fetch a HuggingFace model repo snapshot),
  * `buckyball_existing_models_index` (list existing local e2e models), and
  * `buckyball_workload_audit` (read-only completion checks for the workload).
  * The agent uses those facts to construct and validate one ModelTest e2e

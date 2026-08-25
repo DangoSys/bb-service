@@ -3,8 +3,8 @@
   "description": "Minimal hello tool bundle for DeepSeek Harness",
   "version": "0.1.0",
   "type": "module",
-  "main": "lib/index.js",
-  "types": "lib/index.d.ts",
+  "main": "lib/index.mjs",
+  "types": "lib/index.d.mts",
   "files": [
     "lib/",
     "cordis.patch.yml"

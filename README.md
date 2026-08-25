@@ -13,14 +13,17 @@ git clone https://github.com/deepseek-ai/deepseek-harness.git
 cd deepseek-harness/
 pnpm install
 pnpm run build
-pnpm dsh web
 ```
 
 2. 安装 buckyball 插件包
 
 ```sh
+cd buckyball 
+nix develop
+
 git clone https://github.com/DangoSys/dsh-plugin.git
 cd dsh-plugin/
+# 填写.env文件
 ./scripts/install-all.sh
 ```
 

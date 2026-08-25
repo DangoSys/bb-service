@@ -1,14 +1,40 @@
 /**
- * `buckyball_model_info` tool: fetch a HuggingFace model's metadata and
- * config.json so the agent can ground its op-mapping decisions in the real
- * layer shapes instead of guessing.
+ * `buckyball_model_info` tool: fetch a HuggingFace model repo snapshot
+ * (metadata + file list) via the Hub API.
  *
  * One endpoint (HF_ENDPOINT, default https://huggingface.co), one token
- * (HF_TOKEN), one fetch per document. Any failure throws.
+ * (HF_TOKEN), proxy vars (HTTPS_PROXY / ALL_PROXY / NO_PROXY). Any failure throws.
  * @module dsh-workload-integration/tools/model-info
  */
 
 import { defineTool } from '@deepseek-ai/dsh-tools'
+import {
+  EnvHttpProxyAgent,
+  ProxyAgent,
+  Socks5ProxyAgent,
+  fetch as undiciFetch,
+  type Dispatcher,
+} from 'undici'
+
+/** Pick the first non-empty proxy env var. */
+function proxyUrl(): string | undefined {
+  for (const name of ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy']) {
+    const value = process.env[name]?.trim()
+    if (value) return value
+  }
+}
+
+/** Build a dispatcher that honors HTTP(S) and SOCKS proxy env vars. */
+function hfDispatcher(): Dispatcher {
+  const proxy = proxyUrl()
+  if (!proxy) return new EnvHttpProxyAgent()
+  const { protocol } = new URL(proxy)
+  if (protocol === 'socks5:' || protocol === 'socks:') return new Socks5ProxyAgent(proxy)
+  if (protocol === 'http:' || protocol === 'https:') return new ProxyAgent(proxy)
+  throw new Error(`unsupported proxy URL protocol ${protocol}: ${proxy}`)
+}
+
+const hfAgent = hfDispatcher()
 
 /** Plugin config slice this tool needs. */
 export interface ModelInfoConfig {
@@ -43,7 +69,8 @@ function parseModelId(input: string): string {
  */
 async function fetchText(url: string, config: ModelInfoConfig, signal: AbortSignal): Promise<string> {
   const token = process.env.HF_TOKEN
-  const response = await fetch(url, {
+  const response = await undiciFetch(url, {
+    dispatcher: hfAgent,
     signal: AbortSignal.any([signal, AbortSignal.timeout(config.fetchTimeoutMs)]),
     headers: { accept: 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
   })
@@ -67,15 +94,13 @@ export function defineModelInfoTool(config: ModelInfoConfig) {
   return defineTool({
     name: 'buckyball_model_info',
     description:
-      '拉取 HuggingFace 模型的 metadata 与 config.json。用户给出模型链接时优先调用：'
-      + 'config 给出必须映射到既有 Buckyball 编译器目标的层类型与维度。接受完整 URL'
-      + '或裸 model id。请求发往 HF_ENDPOINT（默认 https://huggingface.co），若环境'
-      + '已设 HF_TOKEN 则带上鉴权；任何拉取失败都以错误返回。',
+      '拉取 HuggingFace 模型仓库的 metadata 与文件列表（Hub API）。用户给出模型链接时优先调用。'
+      + '接受完整 URL 或裸 model id。请求发往 HF_ENDPOINT（默认 https://huggingface.co）；',
     parameters: {
       model: {
         type: 'string',
         required: true,
-        description: 'HuggingFace model id（如 "timm/resnet50"）或完整 URL',
+        description: 'HuggingFace model id 或完整 URL',
       },
     },
     output: {
@@ -91,15 +116,14 @@ export function defineModelInfoTool(config: ModelInfoConfig) {
       const siblings = Array.isArray(info.siblings)
         ? (info.siblings as { rfilename: string }[]).map(sibling => sibling.rfilename)
         : []
-      const configText = await fetchText(`${endpoint}/${id}/raw/main/config.json`, config, exec.signal)
 
       return [
         `model: ${id}`,
         `url: https://huggingface.co/${id}`,
         `pipeline_tag: ${String(info.pipeline_tag ?? 'unknown')}`,
         `library: ${String(info.library_name ?? 'unknown')}`,
+        `sha: ${String(info.sha ?? 'unknown')}`,
         `files: ${siblings.join(', ')}`,
-        `config.json:\n${configText}`,
       ].join('\n')
     },
   })
