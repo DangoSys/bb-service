@@ -1,0 +1,10 @@
+# Composition overlay installed by `dsh plugin add`. Mounts the Buckyball
+# workload-construction plugin (playbook prompt section plus the
+# buckyball_model_info / buckyball_existing_models_index / buckyball_workload_audit tools)
+# into a dsh profile.
+#
+# The plugin needs the absolute path of a local Buckyball checkout. install-all.sh
+# writes repoPath from the parent of DSH_HOME when DSH_HOME is <buckyball>/.dsh.
+- insert:
+    - id: tool-workload-integration
+      name: '@dangosys/dsh-workload-integration'
