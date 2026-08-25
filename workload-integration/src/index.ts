@@ -9,7 +9,7 @@
  * workload; this plugin supplies knowledge and repository grounding.
  *
  * Named exports preserve loader injection metadata; no default export.
- * @module bb-buckyball-agent-plugin
+ * @module dsh-workload-integration
  */
 
 import type { Context } from '@deepseek-ai/cordis'
@@ -19,7 +19,7 @@ import { defineModelInfoTool } from './tools/model-info.ts'
 import { defineCatalogTool } from './tools/catalog.ts'
 import { defineWorkloadAuditTool } from './tools/workload-audit.ts'
 
-export const name = 'tool-buckyball'
+export const name = 'tool-workload-integration'
 export const inject = ['tools', 'systemPrompt']
 
 /** Buckyball plugin configuration. */

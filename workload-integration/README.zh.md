@@ -1,4 +1,4 @@
-# @dangosys/dsh-bbharness-workload
+# @dangosys/dsh-workload-integration
 
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的 Buckyball workload 插件：从 HuggingFace 模型链接出发，在 Buckyball ModelTest e2e 树中构建并验证一个 workload。插件提供一套精炼的 playbook 和三个仓库事实工具，具体实现由 dsh agent 完成。
 
@@ -38,7 +38,7 @@ cd dsh-plugin/
 ./scripts/install-all.sh        # 安装全部 bundle 到 `web` profile
 ```
 
-插件需要本地 Buckyball 检出的绝对路径。在 profile 组合中编辑插入的 `tool-buckyball` 行并添加 `config.repoPath`；缺省时插件拒绝启动。
+插件需要本地 Buckyball 检出的绝对路径。在 profile 组合中编辑插入的 `tool-workload-integration` 行并添加 `config.repoPath`；缺省时插件拒绝启动。
 
 ```yaml
 config:

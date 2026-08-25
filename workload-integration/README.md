@@ -1,4 +1,4 @@
-# @dangosys/dsh-bbharness-workload
+# @dangosys/dsh-workload-integration
 
 Buckyball workload plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness): constructs and validates a neural-network workload in Buckyball's ModelTest e2e tree from a HuggingFace model link. The plugin contributes a focused playbook plus three repository-grounding tools; the dsh agent performs the implementation.
 
@@ -38,7 +38,7 @@ cd dsh-plugin/
 ./scripts/install-all.sh        # installs every bundle into the `web` profile
 ```
 
-The plugin needs the absolute path of a local Buckyball checkout. Edit the inserted `tool-buckyball` row in the profile composition and add `config.repoPath`; the plugin refuses to start without it.
+The plugin needs the absolute path of a local Buckyball checkout. Edit the inserted `tool-workload-integration` row in the profile composition and add `config.repoPath`; the plugin refuses to start without it.
 
 ```yaml
 config:

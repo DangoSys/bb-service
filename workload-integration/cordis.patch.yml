@@ -8,5 +8,5 @@
 #   config:
 #     repoPath: /absolute/path/to/buckyball
 - insert:
-    - id: tool-buckyball
-      name: '@dangosys/dsh-bbharness-workload'
+    - id: tool-workload-integration
+      name: '@dangosys/dsh-workload-integration'

@@ -1,7 +1,7 @@
 /**
  * Read-only completion checks for one generated ModelTest e2e workload at the
  * initial model-adaptation stage.
- * @module bb-buckyball-agent-plugin/tools/workload-audit
+ * @module dsh-workload-integration/tools/workload-audit
  */
 
 import { createHash } from 'node:crypto'

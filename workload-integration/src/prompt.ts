@@ -2,7 +2,7 @@
  * Stable ModelTest e2e workload guidance for the initial, chip-agnostic
  * model-adaptation stage. Repository facts are supplied by `buckyball_catalog`
  * and checked by `buckyball_workload_audit` at runtime.
- * @module bb-buckyball-agent-plugin/prompt
+ * @module dsh-workload-integration/prompt
  */
 
 /**

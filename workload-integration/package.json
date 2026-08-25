@@ -1,5 +1,5 @@
 {
-  "name": "@dangosys/dsh-bbharness-workload",
+  "name": "@dangosys/dsh-workload-integration",
   "description": "Buckyball ModelTest e2e workload construction and validation bundle for DeepSeek Harness",
   "version": "0.2.3",
   "type": "module",
@@ -36,6 +36,6 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/DangoSys/dsh-plugin.git",
-    "directory": "bbharness-workload"
+    "directory": "workload-integration"
   }
 }

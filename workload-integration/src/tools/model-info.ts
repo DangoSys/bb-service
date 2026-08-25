@@ -5,7 +5,7 @@
  *
  * One endpoint (HF_ENDPOINT, default https://huggingface.co), one token
  * (HF_TOKEN), one fetch per document. Any failure throws.
- * @module bb-buckyball-agent-plugin/tools/model-info
+ * @module dsh-workload-integration/tools/model-info
  */
 
 import { defineTool } from '@deepseek-ai/dsh-tools'

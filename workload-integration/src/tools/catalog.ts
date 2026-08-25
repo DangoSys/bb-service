@@ -3,7 +3,7 @@
  * ModelTest e2e workload stage: existing workloads with stage-relevant
  * traits, and the exact registration points a new workload must touch.
  * Missing directories throw; later-stage chip/compiler facts are out of scope.
- * @module bb-buckyball-agent-plugin/tools/catalog
+ * @module dsh-workload-integration/tools/catalog
  */
 
 import { readdir } from 'node:fs/promises'
