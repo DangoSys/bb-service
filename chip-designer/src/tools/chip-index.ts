@@ -6,6 +6,13 @@
  * paths (bemu/bemuCore/bemuTile, core includes) surface existence as data;
  * structural references that are missing or malformed (topology chain, tile
  * files, chip/core manifests) throw.
+ *
+ * Tile counting follows the TomlConfigLoader.scala semantics exactly: a
+ * topology-level `[tileTemplate] count = N` materializes N copies of one tile
+ * (loader `Seq.fill(count)`) and takes precedence over `[[tiles]]`; explicit
+ * `[[tiles]]` entries count one each. `nTiles` must equal the expanded
+ * `expandedTileCount`; a `[tileTemplate]` topology reports its single tile
+ * with `instances = N`.
  * @module dsh-chip-designer/tools/chip-index
  */
 
@@ -39,6 +46,12 @@ export interface TileSummary {
   /** Number of core instances after template expansion. */
   coreCount: number
   cores: CoreReference[]
+  /**
+   * Tile replication count when the topology uses a top-level
+   * `[tileTemplate] count = N` (loader `Seq.fill(count)`); absent for
+   * explicit `[[tiles]]` entries, which count one each.
+   */
+  instances?: number
 }
 
 /** Topology summary for one chip. */
@@ -49,6 +62,12 @@ export interface TopologySummary {
   path?: string
   nTiles?: number
   tiles: TileSummary[]
+  /**
+   * Number of tiles the loader materializes ([[tiles]] entries, or
+   * `[tileTemplate] count`); TomlConfigLoader.scala hard-checks
+   * `nTiles == expandedTileCount`.
+   */
+  expandedTileCount: number
 }
 
 /** One chip entry of the index. */
@@ -122,9 +141,9 @@ async function summarizeTile(repo: string, tilePath: string): Promise<TileSummar
   }
   for (const entry of tomlArray(tile['cores']) ?? []) {
     const core = tomlTable(entry)
-    if (core === undefined) continue
+    if (core === undefined) throw new Error(`tile ${summary.path}: [[cores]] entry is not a table`)
     const include = tomlString(core['include'])
-    if (include === undefined) continue
+    if (include === undefined) throw new Error(`tile ${summary.path}: [[cores]] entry has no include`)
     const reference = await resolveInclude(repo, tileDir, include, tomlString(core['name']))
     summary.cores.push(reference)
     summary.coreCount += 1
@@ -132,19 +151,19 @@ async function summarizeTile(repo: string, tilePath: string): Promise<TileSummar
   const template = tomlTable(tile['coreTemplate'])
   if (template !== undefined) {
     const include = tomlString(template['include'])
+    if (include === undefined) throw new Error(`tile ${summary.path}: [coreTemplate] has no include`)
     const count = tomlNumber(template['count'])
-    if (include !== undefined) {
-      const reference = await resolveInclude(repo, tileDir, include, undefined, count)
-      summary.cores.push(reference)
-      summary.coreCount += count ?? 0
-    }
+    if (count === undefined) throw new Error(`tile ${summary.path}: [coreTemplate] has no count`)
+    const reference = await resolveInclude(repo, tileDir, include, undefined, count)
+    summary.cores.push(reference)
+    summary.coreCount += count
   }
   return summary
 }
 
 /** Parse the topology TOML of one chip. */
 async function summarizeTopology(repo: string, chipDir: string, declared: string | undefined): Promise<TopologySummary> {
-  if (declared === undefined) return { tiles: [] }
+  if (declared === undefined) return { tiles: [], expandedTileCount: 0 }
   const topologyPath = resolveInsideRepo(repo, chipDir, declared, 'topology')
   const text = await readTextFile(topologyPath)
   if (text === undefined) {
@@ -156,14 +175,41 @@ async function summarizeTopology(repo: string, chipDir: string, declared: string
     path: relative(repo, topologyPath),
     nTiles: tomlNumber(tomlTable(topology['top'])?.['nTiles']),
     tiles: [],
+    expandedTileCount: 0,
   }
   const topologyDir = resolve(topologyPath, '..')
+  // TomlConfigLoader.parseTiles: a top-level [tileTemplate] repeats one tile
+  // `count` times (Seq.fill) and takes precedence over [[tiles]]; the loader
+  // reads `count` from the merged table (included file base, local override).
+  const template = tomlTable(topology['tileTemplate'])
+  if (template !== undefined) {
+    const include = tomlString(template['include'])
+    if (include === undefined) {
+      throw new Error(`topology ${summary.path}: [tileTemplate] has no include (inline tile content is outside the loader subset this tool parses)`)
+    }
+    let count = tomlNumber(template['count'])
+    if (count === undefined) {
+      const includedText = await readTextFile(resolveInsideRepo(repo, topologyDir, include, 'tileTemplate include'))
+      if (includedText !== undefined) count = tomlNumber(parseToml(includedText)['count'])
+    }
+    if (count === undefined) {
+      throw new Error(`topology ${summary.path}: [tileTemplate] has no count (neither locally nor in the included file)`)
+    }
+    const tilePath = resolveInsideRepo(repo, topologyDir, include, 'tileTemplate include')
+    const tile = await summarizeTile(repo, tilePath)
+    summary.tiles.push({ ...tile, instances: count })
+    summary.expandedTileCount = count
+    return summary
+  }
   for (const entry of tomlArray(topology['tiles']) ?? []) {
     const tile = tomlTable(entry)
     const include = tile === undefined ? undefined : tomlString(tile['include'])
-    if (include === undefined) continue
+    if (include === undefined) {
+      throw new Error(`topology ${summary.path}: [[tiles]] entry is not a table with an include key`)
+    }
     const tilePath = resolveInsideRepo(repo, topologyDir, include, 'tile include')
     summary.tiles.push(await summarizeTile(repo, tilePath))
+    summary.expandedTileCount += 1
   }
   return summary
 }
@@ -176,7 +222,7 @@ async function summarizeChip(repo: string, chipDirName: string): Promise<ChipSum
     name: chipDirName,
     dir: relative(repo, chipDir),
     nameMatchesDir: false,
-    topology: { tiles: [] },
+    topology: { tiles: [], expandedTileCount: 0 },
   }
 
   const text = await readTextFile(chipTomlPath)
@@ -189,7 +235,13 @@ async function summarizeChip(repo: string, chipDirName: string): Promise<ChipSum
 
   const chipTable = tomlTable(chipToml['chip']) ?? {}
   const runtime = tomlTable(chipToml['runtime']) ?? {}
-  const name = tomlString(chipTable['name']) ?? chipDirName
+  const name = tomlString(chipTable['name'])
+  if (name === undefined) {
+    throw new Error(
+      `examples/chips/${chipDirName}/chip.toml: [chip] name is missing`
+      + ` (chip.py hard-requires it, and it must equal the directory name)`,
+    )
+  }
   summary.name = name
   summary.nameMatchesDir = name === chipDirName
 

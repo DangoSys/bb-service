@@ -74,17 +74,13 @@ export interface DirectoryEntry {
   kind: 'file' | 'directory' | 'other'
 }
 
-/** List a directory's entries; empty when the directory does not exist. */
+/** List a directory's entries. Throws on ENOENT — callers that tolerate a
+ * missing directory check `isDirectory` explicitly first. */
 export async function listDirectory(path: string): Promise<DirectoryEntry[]> {
-  try {
-    return (await readdir(path, { withFileTypes: true }))
-      .map((entry): DirectoryEntry => ({
-        name: entry.name,
-        kind: entry.isFile() ? 'file' : entry.isDirectory() ? 'directory' : 'other',
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name))
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-    throw error
-  }
+  return (await readdir(path, { withFileTypes: true }))
+    .map((entry): DirectoryEntry => ({
+      name: entry.name,
+      kind: entry.isFile() ? 'file' : entry.isDirectory() ? 'directory' : 'other',
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
 }

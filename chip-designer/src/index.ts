@@ -33,7 +33,10 @@ export interface Config {
 
 /** Schemastery configuration for the chip-designer plugin. */
 export const Config: z<Config> = z.object({
-  repoPath: z.string(),
+  // `.required()`: the schemastery fork only rejects missing keys carrying
+  // meta.required, and repoPath is load-bearing — without it every tool would
+  // resolve a bogus repoPath instead of failing at load time.
+  repoPath: z.string().required(),
 })
 
 /**

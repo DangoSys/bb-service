@@ -4,11 +4,10 @@
  * balldomain variant (`configs/balldomains/*.toml`): ballId, ballName,
  * ballClass, funct7, mnemonic, inBW, outBW. It also pre-computes
  * duplicate-funct7 collisions per balldomain so core selection and new-ball
- * ISA allocation can avoid collisions. Strictly read-only. A missing or
- * malformed core manifest or balldomain registry throws, as does an ISA row
- * whose `bid` references no registered ball (repository data inconsistency);
- * a TOML in the balldomains directory that is not a registry is skipped as
- * data.
+ * ISA allocation can avoid collisions. Strictly read-only. Missing or
+ * malformed repository data throws: a core without a manifest, a TOML in
+ * `configs/balldomains/` that is not a registry, a registry row without its
+ * key field, or an ISA row whose `bid` references no registered ball.
  * @module dsh-chip-designer/tools/core-ball-index
  */
 
@@ -83,16 +82,9 @@ export interface CrossBalldomainReuse {
   occurrences: { core: string, variant: string, mnemonic?: string }[]
 }
 
-interface RegistryFile {
-  variant: BalldomainVariant
-  /** Set when the parsed document has no registry keys at all. */
-  notARegistry?: boolean
-}
-
 /** Read and parse one balldomain registry file. */
-async function summarizeRegistry(repo: string, filePath: string): Promise<RegistryFile> {
+async function summarizeRegistry(repo: string, filePath: string): Promise<BalldomainVariant> {
   const variant: BalldomainVariant = { file: relative(repo, filePath), ballCount: 0, balls: [], funct7Duplicates: [] }
-  const result: RegistryFile = { variant, notARegistry: false }
   const text = await readTextFile(filePath)
   if (text === undefined) {
     // The file was listed moments earlier, so a missing read is a race.
@@ -102,15 +94,13 @@ async function summarizeRegistry(repo: string, filePath: string): Promise<Regist
   const mappings = tomlArray(registry['ballIdMappings'])
   const isa = tomlArray(registry['ballISA'])
   if (mappings === undefined && isa === undefined) {
-    // E.g. per-ball lane configs sharing the directory tree are not registries.
-    result.notARegistry = true
-    return result
+    throw new Error(`balldomain registry ${variant.file}: no ballIdMappings/ballISA keys — every configs/balldomains/*.toml is a registry`)
   }
   variant.ballNum = tomlNumber(registry['ballNum'])
   const byBallId = new Map<number, BallEntry>()
   for (const row of mappings ?? []) {
     const table = tomlTable(row)
-    if (table === undefined) continue
+    if (table === undefined) throw new Error(`balldomain registry ${variant.file}: ballIdMappings entry is not a table`)
     const entry: BallEntry = {
       ballId: tomlNumber(table['ballId']),
       ballName: tomlString(table['ballName']),
@@ -120,13 +110,14 @@ async function summarizeRegistry(repo: string, filePath: string): Promise<Regist
       outBW: tomlNumber(table['outBW']),
       isa: [],
     }
+    if (entry.ballId === undefined) throw new Error(`balldomain registry ${variant.file}: ballIdMappings entry (ballName ${entry.ballName ?? '<missing>'}) has no ballId`)
     variant.balls.push(entry)
-    if (entry.ballId !== undefined) byBallId.set(entry.ballId, entry)
+    byBallId.set(entry.ballId, entry)
     variant.ballCount++
   }
   for (const row of isa ?? []) {
     const table = tomlTable(row)
-    if (table === undefined) continue
+    if (table === undefined) throw new Error(`balldomain registry ${variant.file}: ballISA entry is not a table`)
     const entry: BallIsaEntry = {
       mnemonic: tomlString(table['mnemonic']),
       funct7: tomlNumber(table['funct7']),
@@ -154,7 +145,7 @@ async function summarizeRegistry(repo: string, filePath: string): Promise<Regist
   for (const [funct7, entries] of [...byFunct7.entries()].sort((a, b) => a[0] - b[0])) {
     if (entries.length > 1) variant.funct7Duplicates.push({ funct7, entries })
   }
-  return result
+  return variant
 }
 
 /** Collect the index entry for one core directory. */
@@ -182,12 +173,16 @@ async function summarizeCore(repo: string, coreName: string): Promise<CoreSummar
   }
   const balldomainDir = join(coreDir, 'configs/balldomains')
   summary.balldomainDir = relative(repo, balldomainDir)
-  const registryFiles = (await listDirectory(balldomainDir))
-    .filter(entry => entry.kind === 'file' && entry.name.endsWith('.toml'))
-  for (const entry of registryFiles) {
-    const filePath = resolveInsideRepo(repo, balldomainDir, entry.name, 'balldomain registry')
-    const { variant, notARegistry } = await summarizeRegistry(repo, filePath)
-    if (!notARegistry) summary.variants.push(variant)
+  // Rocket-kind cores (e.g. examples/cores/rocket) register no balls and ship
+  // no configs/balldomains/ at all — well-formed corpus data, decided here
+  // explicitly rather than via a hidden empty-list fallback.
+  if (await isDirectory(balldomainDir)) {
+    const registryFiles = (await listDirectory(balldomainDir))
+      .filter(entry => entry.kind === 'file' && entry.name.endsWith('.toml'))
+    for (const entry of registryFiles) {
+      const filePath = resolveInsideRepo(repo, balldomainDir, entry.name, 'balldomain registry')
+      summary.variants.push(await summarizeRegistry(repo, filePath))
+    }
   }
   return summary
 }

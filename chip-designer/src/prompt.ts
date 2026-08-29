@@ -147,7 +147,9 @@ slice 的 shape / dtype / sharedmem_region——指向对应 \`contract.toml\`�
 
 1. **静态验收**：\`buckyball_chip_audit({ chip })\`，逐项 pass/fail + 原因；必须
    \`result === 'ACCEPT'\` 才允许交付。这不是可选项——audit 检查的正是构建系统会硬校验
-   的契约（名称一致、nTiles、类名唯一、chip-workloads-build、回归清单）。
+   的契约（名称一致、nTiles、类名唯一、chip-workloads-build、回归清单）。audit 收默认
+   strict=true；strict=false 仅把「core manifest 无 compiler 键」降级为 WARN（核对 rocket
+   类对照 chip 时用），其余检查项判定相同。
 2. **本插件不执行任何构建 / 仿真**。集成顺序与预期结果写进 PR 证据清单即可，实际执行
    发生在 CI 触发的 verify-runner 会话里：slice 单测绿 → sharedMem 两两互通 → E2E。
    回归 TOML 随 binary 产出逐步增长；暂不支持的单测只在 batch TOML 里排除，**不要删

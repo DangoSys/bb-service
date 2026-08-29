@@ -15,6 +15,7 @@
 import { defineChipAuditTool } from '../src/tools/chip-audit.ts'
 import { defineChipIndexTool } from '../src/tools/chip-index.ts'
 import { defineCoreBallIndexTool } from '../src/tools/core-ball-index.ts'
+import { parseToml } from '../src/tools/toml-mini.ts'
 
 const repo = process.env.BB ?? '/home/ROXY/code/bb_work/buckyball'
 const exec = { signal: new AbortController().signal }
@@ -33,12 +34,42 @@ async function runTool(factory, args) {
 
 function printAudit(report) {
   for (const item of report.checks) {
-    console.log(`  ${item.pass ? (item.warn ? 'WARN' : 'PASS') : 'FAIL'}  ${item.id}: ${item.detail}`)
+    console.log(`  ${item.pass ? (item.level === 'warn' ? 'WARN' : 'PASS') : 'FAIL'}  ${item.id}: ${item.detail}`)
   }
   console.log(`  -> ${report.result} (strict=${report.strict})`)
 }
 
-// 1. buckyball_chip_index: the five reference chips must all be listed.
+// 1. toml-mini parses the corpus subset; unsupported syntax throws loudly.
+{
+  const doc = parseToml(`
+# comment
+[top]
+nTiles = 1
+[[tiles]]
+include = "tiles/default.toml"
+[chip]
+name = "toy"          # trailing comment
+compilerCore = "toy"
+`)
+  check('toml-mini: tables/AOT/dotted scalars/comments/inline tables',
+    doc.top.nTiles === 1 && doc.tiles[0].include === 'tiles/default.toml'
+    && parseToml('rows = [{ id = 1, name = "x" }]').rows[0].id === 1)
+  for (const [label, text] of [
+    ['multi-line string', 'a = """x"""'],
+    ['hex scalar', 'a = 0xff'],
+    ['datetime', 'a = 2026-08-29'],
+  ]) {
+    try {
+      parseToml(text)
+      check(`toml-mini throws on ${label}`, false, 'no error thrown')
+    } catch (error) {
+      check(`toml-mini throws on ${label}`, error instanceof Error && /line 1/.test(error.message),
+        error instanceof Error ? error.message : String(error))
+    }
+  }
+}
+
+// 2. buckyball_chip_index: the five reference chips must all be listed.
 const index = await runTool(defineChipIndexTool, {})
 const names = index.chips.map(chip => chip.name)
 const expectedChips = ['toy', 'pebble', 'poly', 'goban', 'multi-rocket']
@@ -53,37 +84,60 @@ for (const chip of index.chips) {
     + ` nTiles=${chip.topology.nTiles ?? '?'} tiles[${tileNote}]`)
 }
 
-// 2. buckyball_chip_audit({ chip: 'toy' }): expect ACCEPT (strict default).
-const toyAudit = await runTool(defineChipAuditTool, { chip: 'toy' })
-console.log('\n== buckyball_chip_audit(chip: "toy")')
-printAudit(toyAudit)
-check('toy audit verdict', toyAudit.result === 'ACCEPT', toyAudit.result)
-check('toy audit ran strict', toyAudit.strict === true)
+// 3. buckyball_chip_audit: the gate is spec-literal (§10 checks a-i, no
+//    not-applicable bypass). The two skeleton reference chips (toy/pebble,
+//    §4.5) must ACCEPT; everything else reports honestly.
+for (const chip of ['toy', 'pebble']) {
+  const report = await runTool(defineChipAuditTool, { chip })
+  console.log(`\n== buckyball_chip_audit(chip: "${chip}")`)
+  printAudit(report)
+  check(`${chip} audit verdict`, report.result === 'ACCEPT', report.result)
+  check(`${chip} audit ran strict`, report.strict === true)
+  check(`${chip} audit has zero warn-level checks`, report.checks.every(item => item.level === undefined),
+    `${report.checks.filter(item => item.level === 'warn').length} warn-level check(s)`)
+}
 
-// 3. buckyball_chip_audit({ chip: 'does-not-exist' }): expect REQUIRES FIX.
 const missingAudit = await runTool(defineChipAuditTool, { chip: 'does-not-exist' })
 console.log('\n== buckyball_chip_audit(chip: "does-not-exist")')
 printAudit(missingAudit)
 check('unknown chip verdict', missingAudit.result === 'REQUIRES FIX', missingAudit.result)
 check('unknown chip fails chip-toml', missingAudit.checks.some(item => item.id === 'chip-toml' && !item.pass))
 
-// 4. strict=false downgrades a missing core compiler key to a non-blocking
-//    WARN. multi-rocket selects the rocket core (no compiler package), so its
-//    compiler-core check must be a passing WARN here. Informational only: the
-//    spec-literal regression-batch check fails for reference chips that ship
-//    no regression/batch tree, which is expected for multi-rocket.
+// 4. The one sanctioned downgrade (§13 ruling 1): strict=false turns
+//    multi-rocket's missing [core] compiler key into a WARN — nothing else.
+//    Its regression tree and variant config naming still fail in both modes,
+//    so the verdict stays REQUIRES FIX: the gate is for new chips.
+const multiRocketStrict = await runTool(defineChipAuditTool, { chip: 'multi-rocket' })
 const multiRocketLenient = await runTool(defineChipAuditTool, { chip: 'multi-rocket', strict: false })
-console.log('\n== buckyball_chip_audit(chip: "multi-rocket", strict: false) [informational]')
+console.log('\n== buckyball_chip_audit(chip: "multi-rocket") [default strict]')
+printAudit(multiRocketStrict)
+console.log('\n== buckyball_chip_audit(chip: "multi-rocket", strict: false)')
 printAudit(multiRocketLenient)
-const compilerCheck = multiRocketLenient.checks.find(item => item.id === 'compiler-core')
-check('strict=false downgrades missing compiler key to WARN',
-  compilerCheck !== undefined && compilerCheck.pass === true && compilerCheck.warn === true,
-  compilerCheck?.detail)
-const strictAgain = await runTool(defineChipAuditTool, { chip: 'multi-rocket', strict: true })
-const strictCompilerCheck = strictAgain.checks.find(item => item.id === 'compiler-core')
-check('strict=true still fails missing compiler key',
-  strictCompilerCheck !== undefined && strictCompilerCheck.pass === false,
-  strictCompilerCheck?.detail)
+const strictCompiler = multiRocketStrict.checks.find(item => item.id === 'compiler-core')
+check('strict compiler-core FAILs on the missing compiler key',
+  strictCompiler !== undefined && strictCompiler.pass === false && strictCompiler.level === undefined,
+  strictCompiler?.detail)
+const lenientCompiler = multiRocketLenient.checks.find(item => item.id === 'compiler-core')
+check('strict=false: compiler-core passes with level "warn"',
+  lenientCompiler !== undefined && lenientCompiler.pass === true && lenientCompiler.level === 'warn',
+  lenientCompiler?.detail)
+check('strict=false: exactly one warn-level check and it is compiler-core',
+  multiRocketLenient.checks.filter(item => item.level === 'warn').length === 1,
+  multiRocketLenient.checks.filter(item => item.level === 'warn').map(item => item.id).join(', ') || 'none')
+check('multi-rocket verdict is REQUIRES FIX in both modes (no regression tree, variant naming)',
+  multiRocketStrict.result === 'REQUIRES FIX' && multiRocketLenient.result === 'REQUIRES FIX',
+  `strict=${multiRocketStrict.result}, lenient=${multiRocketLenient.result}`)
+
+// strict validation is throw-don't-guess: non-boolean values are caller bugs.
+// The parameters schema (dsh-tools validateArgs) rejects them before execute;
+// the execute body keeps its own guard as defense in depth.
+try {
+  await runTool(defineChipAuditTool, { chip: 'toy', strict: 'yes' })
+  check('non-boolean strict throws', false, 'no error thrown')
+} catch (error) {
+  check('non-boolean strict throws', error instanceof Error && /must be a boolean/.test(error.message),
+    error instanceof Error ? error.message : String(error))
+}
 
 // 5. buckyball_core_ball_index: cores referenced by toy/pebble/poly present,
 //    plus per-balldomain ball counts and funct7 duplicate scan.

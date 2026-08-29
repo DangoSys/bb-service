@@ -11,12 +11,15 @@
  * - `bb-tests/workloads/src/CTest/CMakeLists.txt` (`chip-workloads-build`);
  * - `bebop/tests/common/discovery/workloads_toml.rs` (`[workloads] tests`).
  *
- * The `strict` parameter (default `true`) downgrades one case: with
- * `strict=false`, a core whose manifest has no `[core] compiler` key surfaces
- * as a WARN that does not block ACCEPT — rocket-kind cores legitimately ship
- * no compiler package, so a chip that selects one cannot pass the strict
- * check by construction (the strict variant of that failure is what a
- * compiler-targeting chip needs to see).
+ * The `strict` parameter (default `true`) implements the one sanctioned
+ * downgrade (exploration doc §13 ruling 1): under `strict=false`, a core whose
+ * manifest parses, names the core correctly, but has no `[core] compiler` key
+ * passes `compiler-core` with `level: 'warn'` instead of failing — rocket-kind
+ * cores legitimately ship no compiler package, so `bbdev compiler --build`
+ * cannot target a chip that selects one. Every other problem fails in both
+ * modes: the audit is the acceptance gate for NEW chips, and reference chips
+ * that predate it (poly/goban/multi-rocket: no regression tree, variant config
+ * naming) honestly report REQUIRES FIX.
  * @module dsh-chip-designer/tools/chip-audit
  */
 
@@ -43,8 +46,8 @@ export interface ChipAuditConfig {
 export interface AuditCheck {
   id: string
   pass: boolean
-  /** `true` when the check passed but carried a non-blocking warning. */
-  warn?: boolean
+  /** `'warn'` when the check passed but carried a non-blocking warning; absent = `'error'`. */
+  level?: 'warn'
   detail: string
 }
 
@@ -109,7 +112,14 @@ function stemProblems(
   return problems
 }
 
-/** Check the regression/batch tree (bemu/verilator/p2e x elf/pk). */
+/**
+ * Check the regression/batch tree (bemu/verilator/p2e x elf/pk).
+ *
+ * Unconditional per the spec: a NEW chip must ship the six canonical batch
+ * files (exploration doc §4.5 item 9), so a missing tree fails — reference
+ * chips that predate the audit report the same failure, which is the honest
+ * verdict for a new-chip gate.
+ */
 async function auditRegressionBatch(
   repo: string,
   chip: string,
@@ -142,24 +152,27 @@ async function auditRegressionBatch(
       violations.push(...stemProblems(chip, fileLabel, kind, backend, tests))
     }
     // Variant batch files (rushB/diff sets): presence, parse, non-empty only —
-    // their stem grammar intentionally differs per backend.
-    for (const entry of await listDirectory(backendDir)) {
-      if (entry.kind !== 'file' || !/^workloads-.+\.toml$/.test(entry.name)) continue
-      if (entry.name === 'workloads-elf.toml' || entry.name === 'workloads-pk.toml') continue
-      const fileLabel = `regression/batch/${backend}/${entry.name}`
-      const text = await readTextFile(join(backendDir, entry.name))
-      if (text === undefined) {
-        violations.push(`${fileLabel}: unreadable`)
-        continue
+    // their stem grammar intentionally differs per backend. Backends may have
+    // no variant sets at all (no directory), which is data, not an error.
+    if (await isDirectory(backendDir)) {
+      for (const entry of await listDirectory(backendDir)) {
+        if (entry.kind !== 'file' || !/^workloads-.+\.toml$/.test(entry.name)) continue
+        if (entry.name === 'workloads-elf.toml' || entry.name === 'workloads-pk.toml') continue
+        const fileLabel = `regression/batch/${backend}/${entry.name}`
+        const text = await readTextFile(join(backendDir, entry.name))
+        if (text === undefined) {
+          violations.push(`${fileLabel}: unreadable`)
+          continue
+        }
+        variantChecked++
+        const parsed = tryParseToml(text)
+        if (parsed.error !== undefined || parsed.table === undefined) {
+          violations.push(`${fileLabel}: parse error (${parsed.error ?? 'unknown'})`)
+          continue
+        }
+        const tests = tomlArray(tomlTable(parsed.table['workloads'])?.['tests']) ?? []
+        if (tests.length === 0) violations.push(`${fileLabel}: [workloads] tests is empty`)
       }
-      variantChecked++
-      const parsed = tryParseToml(text)
-      if (parsed.error !== undefined || parsed.table === undefined) {
-        violations.push(`${fileLabel}: parse error (${parsed.error ?? 'unknown'})`)
-        continue
-      }
-      const tests = tomlArray(tomlTable(parsed.table['workloads'])?.['tests']) ?? []
-      if (tests.length === 0) violations.push(`${fileLabel}: [workloads] tests is empty`)
     }
   }
   const grammar = `stems ${chip}_*[-_]{singlecore-baremetal|multicore-baremetal|linux} `
@@ -208,10 +221,13 @@ async function auditWorkloadsCmake(repo: string, chip: string, chipDir: string):
 }
 
 /**
- * Recursively collect all `*.scala` file paths under `root` (non-recursive
- * when `root` is missing). Depth is bounded by the repository layout itself.
+ * Recursively collect all `*.scala` file paths under `root`. Chips always
+ * ship `arch/`, but `examples/chips/` also holds shared non-chip directories
+ * (e.g. `cmake/`), so a missing root contributes no files — decided here,
+ * explicitly, not by a hidden empty-list fallback inside listDirectory.
  */
 async function findScalaFiles(root: string): Promise<string[]> {
+  if (!(await isDirectory(root))) return []
   const entries = await listDirectory(root)
   const files: string[] = []
   for (const entry of entries) {
@@ -265,7 +281,11 @@ async function auditSimTargetConfigs(repo: string, chip: string, chipDir: string
     const scalaRoot = join(chipsDir, sibling.name, 'arch')
     for (const file of await findScalaFiles(scalaRoot)) {
       const text = await readTextFile(file)
-      if (text === undefined) continue
+      if (text === undefined) {
+        // Listed moments earlier, so an unreadable read is a race — and
+        // skipping it silently could hide a config-class collision.
+        throw new Error(`${relative(repo, file)} disappeared between listing and read`)
+      }
       for (const match of text.matchAll(/\b(?:class|object)\s+(\w+Config)\b/g)) {
         const name = match[1]
         if (!name.includes('Verilator') && !name.includes('P2E')) continue
@@ -282,13 +302,19 @@ async function auditSimTargetConfigs(repo: string, chip: string, chipDir: string
     }
   }
 
+  // Canonical naming (spec §4.5 item 5/6, exploration doc §10 f): a new chip
+  // defines `Buckyball<Chip>VerilatorConfig` and `P2E<Chip>Config`; any of the
+  // three real-world spellings counts. Reference chips with variant naming
+  // (goban/multi-rocket) fail here by design.
   const cap = capitalizedName(chip)
   const canonical = [
     `Buckyball${cap}VerilatorConfig`,
     `P2E${cap}Config`,
     `Buckyball${cap}P2EConfig`,
   ]
-  const canonicalPresent = canonical.filter(name => declaredHere.includes(name))
+  if (!canonical.some(name => declaredHere.includes(name))) {
+    problems.push(`no canonical config class (expected one of ${canonical.join(' / ')})`)
+  }
   if (problems.length > 0) {
     return { id: 'sim-target-configs', pass: false, detail: problems.join('; ') }
   }
@@ -296,8 +322,7 @@ async function auditSimTargetConfigs(repo: string, chip: string, chipDir: string
     id: 'sim-target-configs',
     pass: true,
     detail: `verilator classes [${declaredHere.filter(name => name.includes('Verilator')).join(', ')}], `
-      + `p2e classes [${declaredHere.filter(name => name.includes('P2E')).join(', ')}], all globally unique across examples/chips/*/arch; `
-      + `canonical toy-style names present: [${canonicalPresent.join(', ') || 'none — variant naming (goban/multi-rocket style)'}]`,
+      + `p2e classes [${declaredHere.filter(name => name.includes('P2E')).join(', ')}], all globally unique across examples/chips/*/arch`,
   }
 }
 
@@ -346,8 +371,10 @@ async function runAudit(repo: string, chip: string, strict: boolean): Promise<Ch
 
   // (b) compilerCore resolves to a core with a compiler package (chip.py
   // resolve_core(require_compiler=True): manifest [core].compiler key plus
-  // <coreRoot>/<compiler>/CMakeLists.txt). strict=false downgrades a missing
-  // compiler key to a non-blocking WARN (rocket-kind cores ship no compiler).
+  // <coreRoot>/<compiler>/CMakeLists.txt). strict=false downgrades exactly one
+  // case to a non-blocking WARN (pass + level 'warn'): the core manifest
+  // parses and names the core but has no [core] compiler key — rocket-kind
+  // cores ship no compiler package. Every other problem fails in both modes.
   const compilerCore = tomlString(chipTable['compilerCore'])
   if (compilerCore === undefined) {
     checks.push({ id: 'compiler-core', pass: false, detail: 'chip.toml has no [chip] compilerCore key' })
@@ -369,9 +396,15 @@ async function runAudit(repo: string, chip: string, strict: boolean): Promise<Ch
         }
         const compilerKey = tomlString(coreTable['compiler'])
         if (compilerKey === undefined) {
-          const message = 'core manifest has no [core] compiler key (bbdev compiler --build cannot target this core)'
-          if (strict) problems.push(message)
-          else warnings.push(`WARN (strict=false): ${message}`)
+          if (strict) {
+            problems.push('core manifest has no [core] compiler key (bbdev compiler --build cannot target this core)')
+          } else {
+            warnings.push(
+              'WARN (strict=false): core manifest has no [core] compiler key: the chip core cannot be targeted'
+              + ' by bbdev compiler --build (no compiler package); expected for reference-only'
+              + ' Rocket-family chips (e.g. multi-rocket)',
+            )
+          }
         } else {
           const compilerCmake = join(coreDir, compilerKey, 'CMakeLists.txt')
           if (!(await isFile(compilerCmake))) problems.push(`missing ${relative(repo, compilerCmake)}`)
@@ -381,7 +414,7 @@ async function runAudit(repo: string, chip: string, strict: boolean): Promise<Ch
     checks.push({
       id: 'compiler-core',
       pass: problems.length === 0,
-      ...(warnings.length > 0 ? { warn: true } : {}),
+      ...(warnings.length > 0 ? { level: 'warn' as const } : {}),
       detail: problems.length === 0
         ? warnings.length === 0
           ? `compilerCore "${compilerCore}" -> ${relative(repo, coreDir)} with manifest compiler key and <compiler>/CMakeLists.txt (chip.py resolve_core contract)`
@@ -438,14 +471,51 @@ async function runAudit(repo: string, chip: string, strict: boolean): Promise<Ch
     }
     if (topoTable !== undefined) {
       const nTiles = tomlNumber(tomlTable(topoTable['top'])?.['nTiles'])
-      const tiles = tomlArray(topoTable['tiles']) ?? []
-      if (nTiles === undefined) problems.push('topology has no [top] nTiles')
-      else if (nTiles !== tiles.length) problems.push(`[top] nTiles = ${nTiles} but ${tiles.length} [[tiles]] entries (TomlConfigLoader.scala hard-checks equality)`)
       const topoDir = resolve(join(chipDir, topologyDeclared), '..')
-      for (const [index, entry] of tiles.entries()) {
-        const include = tomlString(tomlTable(entry)?.['include'])
+      // Loader tile materialization (TomlConfigLoader.parseTiles): a
+      // topology-level [tileTemplate] expands to `count` copies of one tile
+      // and takes precedence over [[tiles]]; explicit [[tiles]] entries count
+      // one each. nTiles must equal the EXPANDED count either way.
+      const template = tomlTable(topoTable['tileTemplate'])
+      type TileEntry = { label: string, include: string | undefined, instances: number }
+      let tileEntries: TileEntry[] = []
+      if (template !== undefined) {
+        const include = tomlString(template['include'])
         if (include === undefined) {
-          problems.push(`[[tiles]][${index}] has no include`)
+          problems.push('[tileTemplate] has no include (inline tile content is outside the loader subset this check parses)')
+        } else {
+          let count = tomlNumber(template['count'])
+          if (count === undefined) {
+            // The loader reads count from the merged table (included file's
+            // root table as base, local keys winning), so a template without
+            // a local count falls back to the included file's top-level count.
+            const includedText = await readTextFile(resolveInsideRepo(repo, topoDir, include, 'tileTemplate include'))
+            if (includedText !== undefined) count = tomlNumber(tryParseToml(includedText).table?.['count'])
+          }
+          if (count === undefined) {
+            problems.push('[tileTemplate] has no count (neither locally nor in the included file)')
+          } else {
+            tileEntries.push({ label: '[tileTemplate]', include, instances: count })
+          }
+        }
+      } else {
+        tileEntries = (tomlArray(topoTable['tiles']) ?? []).map((entry, index) => ({
+          label: `[[tiles]][${index}]`,
+          include: tomlString(tomlTable(entry)?.['include']),
+          instances: 1,
+        }))
+      }
+      let expandedTileCount = 0
+      for (const entry of tileEntries) expandedTileCount += entry.instances
+      if (nTiles === undefined) problems.push('topology has no [top] nTiles')
+      else if (nTiles !== expandedTileCount) {
+        problems.push(`[top] nTiles = ${nTiles} but the topology materializes ${expandedTileCount}`
+          + ` tile(s) (TomlConfigLoader.scala hard-checks equality)`)
+      }
+      for (const entry of tileEntries) {
+        const include = entry.include
+        if (include === undefined) {
+          problems.push(`${entry.label} has no include`)
           continue
         }
         try {
@@ -466,9 +536,9 @@ async function runAudit(repo: string, chip: string, strict: boolean): Promise<Ch
             .map(row => tomlTable(row))
             .filter((row): row is TomlTable => row !== undefined)
             .map(row => tomlString(row['include']))
-          const template = tomlTable(tileTable['coreTemplate'])
-          const templateInclude = template === undefined ? undefined : tomlString(template['include'])
-          const templateCount = template === undefined ? undefined : tomlNumber(template['count'])
+          const coreTemplate = tomlTable(tileTable['coreTemplate'])
+          const templateInclude = coreTemplate === undefined ? undefined : tomlString(coreTemplate['include'])
+          const templateCount = coreTemplate === undefined ? undefined : tomlNumber(coreTemplate['count'])
           for (const coreInclude of [...coreIncludes, ...(templateInclude === undefined ? [] : [templateInclude])]) {
             if (coreInclude === undefined) {
               problems.push(`${include}: [[cores]]/coreTemplate entry without include`)
@@ -481,9 +551,9 @@ async function runAudit(repo: string, chip: string, strict: boolean): Promise<Ch
               problems.push(`${include}: core include "${coreInclude}" escapes the repository: ${error instanceof Error ? error.message : String(error)}`)
             }
           }
-          tileNotes.push(`${include} ok (${coreIncludes.length} [[cores]]${templateInclude !== undefined ? ` + coreTemplate x${templateCount ?? '?'}` : ''})`)
+          tileNotes.push(`${include} ok (${coreIncludes.length} [[cores]]${templateInclude !== undefined ? ` + coreTemplate x${templateCount ?? '?'}` : ''})${entry.instances !== 1 ? ` x${entry.instances} tiles` : ''}`)
         } catch (error) {
-          problems.push(`[[tiles]][${index}] include "${include}" escapes the repository: ${error instanceof Error ? error.message : String(error)}`)
+          problems.push(`${entry.label} include "${include}" escapes the repository: ${error instanceof Error ? error.message : String(error)}`)
         }
       }
     }
@@ -491,7 +561,7 @@ async function runAudit(repo: string, chip: string, strict: boolean): Promise<Ch
       id: 'topology-configs',
       pass: problems.length === 0,
       detail: problems.length === 0
-        ? `${topologyDeclared}: nTiles matches the [[tiles]] count; ${tileNotes.join('; ')}`
+        ? `${topologyDeclared}: nTiles matches the materialized tile count ([[tiles]] entries or [tileTemplate] count); ${tileNotes.join('; ')}`
         : problems.join('; '),
     })
   }
@@ -524,7 +594,8 @@ async function runAudit(repo: string, chip: string, strict: boolean): Promise<Ch
   // (g) workloads/CMakeLists.txt provides chip-workloads-build.
   checks.push(await auditWorkloadsCmake(repo, chip, chipDir))
 
-  // (h) regression/batch suites.
+  // (h) regression/batch suites — unconditional: a new chip ships the six
+  //     canonical batch files (exploration doc §4.5 item 9).
   checks.push(await auditRegressionBatch(repo, chip, chipDir))
 
   // (i) bemuTile (multi-core) requires the chip-level emu crate.
@@ -558,7 +629,11 @@ export function defineChipAuditTool(config: ChipAuditConfig) {
       + '带 compiler 包的 core、bemu Cargo 清单存在、拓扑 TOML 的 nTiles/include 链完整、'
       + 'CustomConfigs.scala 接线、verilator/p2e 配置类名全局唯一、workloads 的 '
       + 'chip-workloads-build target、regression/batch 回归清单、多核 emu 目录。逐项给出 '
-      + 'pass/detail，全部通过才 ACCEPT。阶段 5 交付前的静态验收闸门（ACCEPT 才可 gh pr create）。只读。',
+      + 'pass/detail，全部通过才 ACCEPT。阶段 5 交付前的静态验收闸门（ACCEPT 才可 gh pr create）。'
+      + 'strict 参数（默认 true）：唯一降级是 strict=false 时「core manifest 无 [core] compiler '
+      + '键」改为 pass + level="warn"（rocket 类 core 没有 compiler 包，无法被 bbdev compiler '
+      + '--build 构建；见探索文档 §13 裁决 1）。闸门面向新 chip：无回归树、变体命名的参照 '
+      + 'chip（poly/goban/multi-rocket）在任一模式下都会如实 REQUIRES FIX。只读。',
     parameters: {
       chip: {
         type: 'string',
@@ -567,8 +642,8 @@ export function defineChipAuditTool(config: ChipAuditConfig) {
       },
       strict: {
         type: 'boolean',
-        description: '严格模式，默认 true。false 时「core manifest 无 compiler 键」降级为 '
-          + 'WARN 不阻断 ACCEPT（rocket 类 core 本就没有 compiler 包）；其余检查项不受影响。',
+        description: '严格模式，默认 true（新 chip 的默认闸门）。false 仅把「core manifest 无 compiler 键」'
+          + '降级为 pass + level="warn"（rocket 类 core 本就没有 compiler 包）；其余检查项判定相同。',
       },
     },
     output: {
@@ -579,8 +654,17 @@ export function defineChipAuditTool(config: ChipAuditConfig) {
       // Sanitize first: reject path separators and traversal outright, then
       // confine the composed chip directory inside the repository root.
       if (!isSafeSegmentName(args.chip)) throw new Error(`invalid chip directory name: ${args.chip}`)
+      // throw-don't-guess: `undefined` selects the default strict gate; anything
+      // but an explicit boolean is a caller bug, not a coercion candidate.
+      if (args.strict !== undefined && typeof args.strict !== 'boolean') {
+        throw new Error(
+          `buckyball_chip_audit: strict must be a boolean`
+          + ` (default true = strict gate for new chips; false = lenient audit for reference-only chips),`
+          + ` got: ${JSON.stringify(args.strict)}`,
+        )
+      }
       const repo = resolve(config.repoPath)
-      const strict = args.strict === undefined ? true : Boolean(args.strict)
+      const strict = args.strict ?? true
       const report = await runAudit(repo, args.chip, strict)
       exec.signal.throwIfAborted()
       return JSON.stringify(report, null, 2)

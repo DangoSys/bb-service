@@ -3,23 +3,23 @@
  *
  * The plugin must not add runtime dependencies and none of the pinned
  * `@deepseek-ai/*` packages expose a TOML parser, so this module implements
- * exactly the subset used by the Buckyball example TOMLs (chip.toml, topology
+ * exactly the subset used by the parsed Buckyball TOMLs (chip.toml, topology
  * and tile configs, core manifests, balldomain registries, regression batch
- * files):
+ * files — verified against `examples/` in the wild):
  *
  * - `[table]` and `[[array-of-tables]]` headers, including dotted paths;
  * - `key = value` pairs with dotted keys;
- * - basic strings (`"..."` with escapes), literal strings (`'...'`), and
- *   their multi-line variants (`"""`, `'''`);
- * - integers (decimal/hex/octal/binary, underscores, signs), floats,
- *   booleans;
+ * - single-line basic strings (`"..."` with the seven simple escapes) and
+ *   literal strings (`'...'`);
+ * - integers (decimal, underscores, signs), floats, booleans;
  * - arrays (possibly spanning lines, nested, with trailing commas) and
- *   inline tables (`{ k = v, ... }`, newlines tolerated inside).
+ *   inline tables (`{ k = v, ... }` — the balldomain registries use them as
+ *   array entries).
  *
- * Anything outside the subset (unknown escape sequences, unrecognized scalar
- * atoms such as datetimes, genuinely malformed input) throws
- * {@link TomlParseError} carrying a 1-based line number so callers can surface
- * a precise error message.
+ * Everything else — multi-line strings, hex/octal/binary or inf/nan scalars,
+ * datetimes, unknown escapes — throws {@link TomlParseError} carrying a
+ * 1-based line number. No silent substitution: unsupported syntax must fail
+ * loudly, never parse as something else.
  * @module dsh-chip-designer/tools/toml-mini
  */
 
@@ -73,50 +73,28 @@ interface Token {
 const ATOM_START = /[A-Za-z0-9_+-]/
 const ATOM_BODY = /[A-Za-z0-9_-]/
 const NUMBER_START = /[0-9]/
-const NUMBER_BODY = /[0-9a-zA-Z_+-.:]/
+const NUMBER_BODY = /[0-9a-zA-Z_+.-]/
 
 function isTable(value: TomlValue | undefined): value is TomlTable {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** Scan a quoted string starting at `text[i]` (`"`, `'`, `"""` or `'''`). */
-function scanString(text: string, start: number, line: number): { value: string, end: number, endLine: number } {
+/** Scan a quoted single-line string starting at `text[i]` (`"` or `'`). */
+function scanString(text: string, start: number, line: number): { value: string, end: number } {
   const quote = text[start]
-  const triple = text.slice(start, start + 3) === quote.repeat(3)
-  const delimiter = triple ? quote.repeat(3) : quote
-  let i = start + delimiter.length
-  if (triple && text[i] === '\n') {
-    // A newline immediately after the opening delimiter is trimmed.
-    i++
-    line++
+  if (text.slice(start, start + 3) === quote.repeat(3)) {
+    throw new TomlParseError('multi-line strings are outside the supported subset', line)
   }
+  let i = start + 1
   let out = ''
   for (;;) {
     if (i >= text.length) throw new TomlParseError('unterminated string', line)
     const ch = text[i]
-    if (ch === '\n') {
-      if (!triple) throw new TomlParseError('newline in single-line string', line)
-      out += ch
-      i++
-      line++
-      continue
-    }
-    if (text.slice(i, i + delimiter.length) === delimiter) {
-      return { value: out, end: i + delimiter.length, endLine: line }
-    }
+    if (ch === '\n') throw new TomlParseError('newline in single-line string', line)
+    if (ch === quote) return { value: out, end: i + 1 }
     if (ch === '\\' && quote === '"') {
-      // Line-ending backslash trims following whitespace (TOML line
-      // continuation) in multi-line basic strings. Every other escape
-      // decodes in place; unknown escape sequences throw.
-      const continuation = /^[ \t]*\r?\n[ \t]*/.exec(text.slice(i + 1))
-      if (triple && continuation) {
-        line++
-        i += 1 + continuation[0].length
-        continue
-      }
-      i++
-      const esc = text[i]
-      if (esc === undefined) throw new TomlParseError('unterminated escape sequence', line)
+      const esc = text[i + 1]
+      if (esc === undefined || esc === '\n') throw new TomlParseError('unterminated escape sequence', line)
       switch (esc) {
         case 'b': out += '\b'; break
         case 't': out += '\t'; break
@@ -125,18 +103,10 @@ function scanString(text: string, start: number, line: number): { value: string,
         case 'r': out += '\r'; break
         case '"': out += '"'; break
         case '\\': out += '\\'; break
-        case 'u': case 'U': {
-          const width = esc === 'u' ? 4 : 8
-          const hex = text.slice(i + 1, i + 1 + width)
-          if (!/^[0-9a-fA-F]+$/.test(hex)) throw new TomlParseError(`invalid unicode escape`, line)
-          out += String.fromCodePoint(Number.parseInt(hex, 16))
-          i += width
-          break
-        }
         default:
           throw new TomlParseError(`unknown escape sequence "\\${esc}" in basic string`, line)
       }
-      i++
+      i += 2
       continue
     }
     out += ch
@@ -176,10 +146,9 @@ function tokenize(text: string): Token[] {
       const scanned = scanString(text, i, line)
       push('string', scanned.value)
       i = scanned.end
-      line = scanned.endLine
       continue
     }
-    // Numbers may start with a sign or dot; bare keys/words use ATOM_BODY.
+    // Numbers may start with a sign; bare keys/words use ATOM_BODY.
     const numberish = (ch === '+' || ch === '-' || ch === '.') && NUMBER_START.test(text[i + 1] ?? '')
     if (ATOM_START.test(ch) || numberish) {
       const body = numberish ? NUMBER_BODY : ATOM_BODY
@@ -214,13 +183,11 @@ function interpretAtom(text: string, line: number): TomlValue {
   if (text === 'false') return false
   const t = text.replace(/_/g, '')
   if (/^[+-]?\d+$/.test(t)) return Number(t)
-  if (/^[+-]?0x[0-9a-f]+$/i.test(t)
-    || /^[+-]?0o[0-7]+$/i.test(t)
-    || /^[+-]?0b[01]+$/i.test(t)) return Number(t)
   if (/^[+-]?(\d+(\.\d+)?)([eE][+-]?\d+)?$/.test(t)) return Number(t)
-  if (/^[+-]?inf$/i.test(t)) return Number(t.replace(/inf/i, 'Infinity'))
-  if (/^[+-]?nan$/i.test(t)) return Number.NaN
-  throw new TomlParseError(`unrecognized scalar atom ${JSON.stringify(text)} (datetimes are outside the supported subset)`, line)
+  throw new TomlParseError(
+    `unrecognized scalar atom ${JSON.stringify(text)} (supported: integers, floats, booleans)`,
+    line,
+  )
 }
 
 /** Read a dotted key path (`a.b.c` or quoted segments) as a string array. */
