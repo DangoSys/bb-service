@@ -1,0 +1,11 @@
+# Composition overlay installed by `dsh plugin add`. Mounts the Buckyball
+# chip-designer plugin (playbook prompt section plus the read-only
+# chip index / core-ball index / chip audit tools) into a dsh profile.
+# Slim variant: no execution tools — builds/simulations run in the
+# CI-triggered verify-runner session; this plugin delivers via `gh pr create`.
+#
+# The plugin needs the absolute path of a local Buckyball checkout. install-all.sh
+# writes repoPath from the parent of DSH_HOME when DSH_HOME is <buckyball>/.dsh.
+- insert:
+    - id: tool-chip-designer
+      name: '@dangosys/dsh-chip-designer'
