@@ -24,7 +24,7 @@ nix develop
 git clone https://github.com/DangoSys/dsh-plugin.git
 cd dsh-plugin/
 # 填写.env文件
-./scripts/install-all.sh
+./tools/scripts/install-all.sh
 ```
 
 3. 验证安装成功

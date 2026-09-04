@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PROFILE="${1:-web}"
 
 : "${DSH_HOME:?}"
@@ -13,11 +13,13 @@ mkdir -p "$DSH_HOME"
 cp "$ROOT/.env" "$DSH_HOME/.env"
 
 bundles=()
-for dir in "$ROOT"/*/; do
+for dir in "$ROOT"/packages/*/; do
   [[ -f "$dir/package.json" ]] || continue
   grep -q '"bundle"' "$dir/package.json" || continue
   bundles+=("$dir")
 done
+
+((${#bundles[@]} > 0)) || { echo "no bundles found under $ROOT/packages" >&2; exit 1; }
 
 for dir in "${bundles[@]}"; do
   (cd "$dir" && pnpm install && pnpm build)

@@ -37,6 +37,6 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/DangoSys/dsh-plugin.git",
-    "directory": "workload-integration"
+    "directory": "packages/workload-integration"
   }
 }
