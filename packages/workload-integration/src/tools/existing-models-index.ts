@@ -1,7 +1,4 @@
 /**
- * `buckyball_existing_models_index` lists existing ModelTest e2e models and the
- * registration points a new workload must touch. Missing directories throw;
- * later-stage chip/compiler facts are out of scope.
  * @module dsh-workload-integration/tools/existing-models-index
  */
 
@@ -9,36 +6,27 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 
-/** Plugin config slice this tool needs. */
-export interface ExistingModelsIndexConfig {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
-}
-
-/** Build the `buckyball_existing_models_index` tool definition. */
-export function defineExistingModelsIndexTool(config: ExistingModelsIndexConfig) {
+export function defineExistingModelsIndexTool(repoPath: () => string) {
   return defineTool({
     name: 'buckyball_existing_models_index',
     description:
       '列出本地已有 ModelTest e2e 模型及其粗特征，并给出新 workload 必须改动的'
-      + '精确注册点。用于挑选同类最近邻参考，并正确完成新 workload 的注册。',
+      + '精确注册点。用于挑选同类最近邻参考，并正确完成新 workload 的注册。'
+      + '需要先 ensure_repo({ name: "buckyball" })。',
     parameters: {},
     output: {
       schema: { type: 'string' },
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(_args, exec) {
-      // A wrong repoPath surfaces here as ENOENT naming the expected tree.
-      const modelsDir = join(
-        config.repoPath,
-        'bb-tests/workloads/src/ModelTest/e2e/models/models',
-      )
+      const root = repoPath()
+      const modelsDir = join(root, 'bb-tests/workloads/src/ModelTest/e2e/models/models')
       const models = (await readdir(modelsDir, { withFileTypes: true }))
         .filter(entry => entry.isDirectory())
         .map(entry => entry.name)
         .sort()
 
-      const out = [`repo: ${config.repoPath}`, '', '## Existing ModelTest e2e models']
+      const out = [`repo: ${root}`, '', '## Existing ModelTest e2e models']
       for (const model of models) {
         const entries = await readdir(join(modelsDir, model), { withFileTypes: true })
         const traits = [

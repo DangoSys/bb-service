@@ -1,22 +1,17 @@
 /**
  * ModelTest e2e workload playbook for the initial, chip-agnostic stage.
- * Repository facts come from `buckyball_existing_models_index`; completion from
- * `buckyball_workload_audit`.
  * @module dsh-workload-integration/prompt
  */
 
-/**
- * Build the workload playbook with the deployment repository path.
- * @param repoPath - absolute path of the local buckyball checkout.
- * @returns the prompt section text.
- */
 export function playbookText(repoPath: string): string {
-   const modelsRoot = `${repoPath}/bb-tests/workloads/src/ModelTest/e2e/models/models`
-   return `# Buckyball ModelTest e2e workload（初始模型适配）
+  const modelsRoot = `${repoPath}/bb-tests/workloads/src/ModelTest/e2e/models/models`
+  return `# Buckyball ModelTest e2e workload（初始模型适配）
 
 把用户的模型链接，变成 ${modelsRoot}/<X>/ 下的一个新 workload，并完成三处注册。
 本阶段只做模型侧：在本地把该模型跑出与参考一致的正确结果。不绑 chip/core，
 不跑 rushB / 仿真 / FPGA，也不做 buddy-opt / buddy-translate / buddy-llc 等 lowering。
+
+开始前先调用 \`ensure_repo({ name: "buckyball" })\`，把仓库装到 ${repoPath}。
 
 ## 修改范围
 
@@ -47,13 +42,14 @@ per-core 编译器、bbdev \`MODEL_TARGETS\` / \`MODEL_LAYOUT\`。参考里若�
 
 ## 步骤
 
-1. \`buckyball_model_info\` → 弄清层类型 / shape / dtype / checkpoint。
-2. \`buckyball_existing_models_index\` → 选同类参考，搭目录并注册。
-3. 用官方/原始实现准备一个固定输入，得到正确的全输出参考（不要只比 argmax）。
-4. 在本地跑通该模型：默认 CPU；若单次推理超过 10s（例如一张图），改用本地 GPU。
+1. \`ensure_repo({ name: "buckyball" })\`
+2. \`buckyball_model_info\` → 弄清层类型 / shape / dtype / checkpoint。
+3. \`buckyball_existing_models_index\` → 选同类参考，搭目录并注册。
+4. 用官方/原始实现准备一个固定输入，得到正确的全输出参考（不要只比 argmax）。
+5. 在本地跑通该模型：默认 CPU；若单次推理超过 10s（例如一张图），改用本地 GPU。
    输出必须与参考在约定容差内一致。
-5. 写 \`HANDOFF.md\`，再跑 \`buckyball_workload_audit\`，必须 \`ACCEPT\`。
-6. 在 https://github.com/buddy-compiler/buddy-examples 仓库开 PR 交付。
+6. 写 \`HANDOFF.md\`，再跑 \`buckyball_workload_audit\`，必须 \`ACCEPT\`。
+7. 在 https://github.com/buddy-compiler/buddy-examples 仓库开 PR 交付。
 
 ## HANDOFF.md
 

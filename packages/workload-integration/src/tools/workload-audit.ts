@@ -8,11 +8,6 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 
-export interface WorkloadAuditConfig {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
-}
-
 function isSafeModelName(value: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value)
 }
@@ -85,14 +80,14 @@ const HANDOFF_SECTIONS = [
   'Known Limitation',
 ]
 
-/** Build the `buckyball_workload_audit` tool definition. */
-export function defineWorkloadAuditTool(config: WorkloadAuditConfig) {
+export function defineWorkloadAuditTool(repoPath: () => string) {
   return defineTool({
     name: 'buckyball_workload_audit',
     description:
       '对一个初始适配阶段的 ModelTest e2e workload 做只读终检：模型目录存在、'
       + 'canonical 参考输出产物存在、三处注册项齐全、HANDOFF.md 含规定小节。'
-      + '在本地 CPU（或超时后的 GPU）跑通并与参考对齐之后调用；交付要求 ACCEPT。',
+      + '在本地 CPU（或超时后的 GPU）跑通并与参考对齐之后调用；交付要求 ACCEPT。'
+      + '需要先 ensure_repo({ name: "buckyball" })。',
     parameters: {
       model: {
         type: 'string',
@@ -112,11 +107,12 @@ export function defineWorkloadAuditTool(config: WorkloadAuditConfig) {
     async execute(args, exec) {
       if (!isSafeModelName(args.model)) throw new Error(`invalid model directory name: ${args.model}`)
 
-      const bbTests = resolve(config.repoPath, 'bb-tests')
+      const root = repoPath()
+      const bbTests = resolve(root, 'bb-tests')
       const referenceArtifact = resolveWithin(bbTests, args.referenceArtifact, 'referenceArtifact')
 
       const modelDir = join(
-        config.repoPath,
+        root,
         'bb-tests/workloads/src/ModelTest/e2e/models/models',
         args.model,
       )
@@ -138,7 +134,7 @@ export function defineWorkloadAuditTool(config: WorkloadAuditConfig) {
 
       lines.push('', '## Registration')
       const modelKey = normalizeModelKey(args.model)
-      const e2eModels = join(config.repoPath, 'bb-tests/workloads/src/ModelTest/e2e/models')
+      const e2eModels = join(root, 'bb-tests/workloads/src/ModelTest/e2e/models')
       const registrations: { label: string, path: string, ok: boolean }[] = []
 
       const modelsSub = await readText(join(e2eModels, 'models/CMakeLists.txt'))
@@ -157,7 +153,7 @@ export function defineWorkloadAuditTool(config: WorkloadAuditConfig) {
       })
 
       const bbdevStep = join(
-        config.repoPath,
+        root,
         'bbdev/api/steps/workload/01_build_event.step.py',
       )
       const bbdevContent = await readText(bbdevStep)

@@ -10,8 +10,7 @@
     "cordis.patch.yml"
   ],
   "scripts": {
-    "build": "tsdown",
-    "prepare": "pnpm run build"
+    "build": "tsdown"
   },
   "dsh": {
     "bundle": {
@@ -40,3 +39,4 @@
     "directory": "packages/workload-integration"
   }
 }
+

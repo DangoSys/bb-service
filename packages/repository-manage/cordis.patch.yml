@@ -1,0 +1,6 @@
+- insert:
+    - id: repository-manage
+      name: '@dangosys/dsh-repository-manage'
+      config:
+        repos:
+          buckyball: https://github.com/DangoSys/buckyball.git

@@ -1,14 +1,8 @@
 /**
  * Buckyball workload-construction capability for the DeepSeek Harness.
  *
- * Contributes the domain playbook as a system-prompt section plus three tools:
- * `buckyball_model_info` (fetch a HuggingFace model repo snapshot),
- * `buckyball_existing_models_index` (list existing local e2e models), and
- * `buckyball_workload_audit` (read-only completion checks for the workload).
- * The agent uses those facts to construct and validate one ModelTest e2e
- * workload; this plugin supplies knowledge and repository grounding.
- *
- * Named exports preserve loader injection metadata; no default export.
+ * Requires `ctx.repos` from `@dangosys/dsh-repository-manage`. Call
+ * `ensure_repo({ name: "buckyball" })` before workload tools that touch the tree.
  * @module dsh-workload-integration
  */
 
@@ -20,34 +14,35 @@ import { defineExistingModelsIndexTool } from './tools/existing-models-index.ts'
 import { defineWorkloadAuditTool } from './tools/workload-audit.ts'
 
 export const name = 'tool-workload-integration'
-export const inject = ['tools', 'systemPrompt']
+export const inject = ['tools', 'systemPrompt', 'repos']
 
 export interface Config {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
   /** HuggingFace fetch timeout in milliseconds. */
   fetchTimeoutMs: number
 }
 
-/** Schemastery configuration for the buckyball plugin. */
 export const Config: z<Config> = z.object({
-  repoPath: z.string(),
   fetchTimeoutMs: z.number().default(30000),
 })
 
-/**
- * Register the prompt section and workload tools. Both registries dispose their
- * contributions with the calling fiber, so plain calls suffice here.
- * @param ctx - plugin context.
- * @param config - validated plugin configuration.
- */
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    repos: {
+      path(name: string): string
+      get(name: string): string
+      ensure(name: string): string
+    }
+  }
+}
+
 export function apply(ctx: Context, config: Config): void {
+  const buckyball = () => ctx.repos.get('buckyball')
   ctx.systemPrompt.section({
     name: 'buckyball:workload',
     order: 60,
-    text: playbookText(config.repoPath),
+    text: playbookText(ctx.repos.path('buckyball')),
   })
   ctx.tools.register(defineModelInfoTool(config))
-  ctx.tools.register(defineExistingModelsIndexTool(config))
-  ctx.tools.register(defineWorkloadAuditTool(config))
+  ctx.tools.register(defineExistingModelsIndexTool(buckyball))
+  ctx.tools.register(defineWorkloadAuditTool(buckyball))
 }
