@@ -2,22 +2,23 @@
 
 Harness helps develop with buckyball.
 
-# Required environment
+### Required environment
 ```
 pnpm
 ```
 
-## Quick Build
+### Quick Build
 
 ```sh
 git clone https://github.com/DangoSys/harness.git
 cd harness/
-cp .env.example .env   # 填写后保存
+cp .env.example .env   
+# type in the variables 
 
 ./tools/scripts/install-all.sh
 ```
 
-## Quick Activate
+### Quick Activate
 
 ```sh
 ./dsh web

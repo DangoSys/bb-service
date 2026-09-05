@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import json
 import os
 import subprocess
 import sys
@@ -7,27 +6,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DSH = ROOT / "thirdparty" / "deepseek-harness"
-NM = DSH / "node_modules"
 BIN = DSH / "apps" / "cli" / "src" / "bin.ts"
 
 os.environ["CI"] = "true"
 os.environ["DSH_HOME"] = str(ROOT / ".dsh")
 os.environ["DSH_PROFILE"] = "web"
 
-# Source-launch resolves bare imports from deepseek-harness/node_modules.
-for pkg in sorted((ROOT / "packages").iterdir()):
-    meta = pkg / "package.json"
-    if not meta.is_file():
-        continue
-    name = json.loads(meta.read_text())["name"]
-    if not name:
-        raise SystemExit(f"missing package name: {pkg}")
-    dest = NM.joinpath(*name.split("/"))
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.is_symlink() or dest.exists():
-        dest.unlink()
-    dest.symlink_to(pkg)
-
-# HMR needs Node internals; --expose-internals is rejected in NODE_OPTIONS.
 cmd = ["node", "--expose-internals", "--import", "tsx/esm", str(BIN), *sys.argv[1:]]
 raise SystemExit(subprocess.call(cmd, cwd=DSH))
