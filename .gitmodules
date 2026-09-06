@@ -4,3 +4,9 @@
 [submodule ".dsh/skills"]
 	path = .dsh/skills
 	url = https://github.com/DangoSys/skills.git
+[submodule "packages/open-source-collaboration"]
+	path = packages/open-source-collaboration
+	url = https://github.com/shirohasuki/open-source-collaboration.git
+[submodule "packages/singularity"]
+	path = packages/singularity
+	url = https://github.com/DangoSys/singularity.git

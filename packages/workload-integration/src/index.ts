@@ -1,7 +1,7 @@
 /**
  * Buckyball workload-construction capability for the DeepSeek Harness.
  *
- * Requires `ctx.repos` from `@dangosys/dsh-repository-manage`. Call
+ * Requires `ctx.repos` from `@dangosys/dsh-open-source-collaboration`. Call
  * `ensure_repo({ name: "buckyball" })` before workload tools that touch the tree.
  * @module dsh-workload-integration
  */

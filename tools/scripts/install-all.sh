@@ -25,7 +25,9 @@ pnpm run build
 # Step 3. Build local packages
 # ===------------------------------------------------------===#
 for pkg in "$ROOT"/packages/*/; do
-  (cd "$pkg" && pnpm install && pnpm build)
+  if [ -f "$pkg/package.json" ]; then
+    (cd "$pkg" && pnpm install && pnpm build)
+  fi
 done
 
 # ===------------------------------------------------------===#
