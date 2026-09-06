@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { Context, Service } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import { defineTool } from '@deepseek-ai/dsh-tools'
+import { HttpError, statusOf } from './http.ts'
 import { EnvStore } from './store.ts'
 
 const HARNESS_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -70,6 +71,42 @@ export default class EnvBuilder extends Service {
 
     ctx.tools.register(
       defineTool({
+        name: 'env_select',
+        description: 'Select the active environment for repository and workload tools.',
+        parameters: {
+          env: { type: 'string', required: true, description: 'Environment id' },
+        },
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async args => JSON.stringify(this.store.select(args.env)),
+      }),
+    )
+
+    ctx.tools.register(
+      defineTool({
+        name: 'env_select_repo',
+        description: 'Select the active owner/name repository within the selected environment.',
+        parameters: {
+          repo: { type: 'string', required: true, description: 'owner/name, e.g. DangoSys/buckyball' },
+        },
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async args => this.store.selectRepo(args.repo),
+      }),
+    )
+
+    ctx.tools.register(
+      defineTool({
+        name: 'env_ensure_component',
+        description: 'Verify the selected repository component is cloned in the selected environment.',
+        parameters: {
+          name: { type: 'string', required: true, description: 'Repository name, e.g. buckyball' },
+        },
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async args => this.store.ensureComponent(args.name),
+      }),
+    )
+
+    ctx.tools.register(
+      defineTool({
         name: 'env_reset',
         description: 'git reset --hard && git clean -fd for every component in the environment.',
         parameters: {
@@ -108,7 +145,7 @@ export default class EnvBuilder extends Service {
               await this.handle(req, res)
             } catch (err) {
               const message = err instanceof Error ? err.message : String(err)
-              write(res, 500, 'text/plain; charset=utf-8', message)
+              write(res, statusOf(err), 'text/plain; charset=utf-8', message)
             }
           },
         }),
@@ -127,19 +164,43 @@ export default class EnvBuilder extends Service {
       return
     }
 
+    if (method === 'GET' && path === `${base}/selected`) {
+      const env = this.store.selected()
+      const repo = this.store.selectedRepo()
+      write(res, 200, 'application/json; charset=utf-8', JSON.stringify(env ? { id: env.id, repo } : null))
+      return
+    }
+
+    if (method === 'POST' && path === `${base}/selected-repo`) {
+      let body: { repo?: string }
+      try {
+        body = JSON.parse(await readBody(req)) as { repo?: string }
+      } catch {
+        throw new HttpError('env-builder: invalid json body', 400)
+      }
+      if (!body.repo) throw new HttpError('env-builder: missing repo', 400)
+      write(res, 200, 'application/json; charset=utf-8', JSON.stringify({ repo: this.store.selectRepo(body.repo) }))
+      return
+    }
+
     if (method === 'POST' && path === `${base}/environments`) {
       write(res, 200, 'application/json; charset=utf-8', JSON.stringify(this.store.create()))
       return
     }
 
-    const m = path.match(new RegExp(`^${base}/environments/([^/]+)(?:/(components|reset))?$`))
-    if (!m) throw new Error(`env-builder: bad path ${path}`)
+    const m = path.match(new RegExp(`^${base}/environments/([^/]+)(?:/(components|reset|select))?$`))
+    if (!m) throw new HttpError(`env-builder: bad path ${path}`, 404)
     const id = decodeURIComponent(m[1])
     const action = m[2]
 
     if (method === 'DELETE' && !action) {
       this.store.delete(id)
       write(res, 200, 'text/plain; charset=utf-8', `deleted ${id}`)
+      return
+    }
+
+    if (method === 'POST' && action === 'select') {
+      write(res, 200, 'application/json; charset=utf-8', JSON.stringify(this.store.select(id)))
       return
     }
 
@@ -150,13 +211,18 @@ export default class EnvBuilder extends Service {
     }
 
     if (method === 'POST' && action === 'components') {
-      const body = JSON.parse(await readBody(req)) as { repo?: string }
-      if (!body.repo) throw new Error('env-builder: missing repo')
+      let body: { repo?: string }
+      try {
+        body = JSON.parse(await readBody(req)) as { repo?: string }
+      } catch {
+        throw new HttpError('env-builder: invalid json body', 400)
+      }
+      if (!body.repo) throw new HttpError('env-builder: missing repo', 400)
       const dir = this.store.addComponent(id, body.repo)
       write(res, 200, 'application/json; charset=utf-8', JSON.stringify({ path: dir }))
       return
     }
 
-    throw new Error(`env-builder: bad path ${path}`)
+    throw new HttpError(`env-builder: bad path ${path}`, 404)
   }
 }

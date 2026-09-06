@@ -38,6 +38,34 @@ describe('EnvStore', () => {
     expect(() => store.get('project9')).toThrow(/unknown environment/)
   })
 
+  it('select persists selectedId and clears on delete', () => {
+    const env = store.create()
+    store.select(env.id)
+    expect(store.selected()?.id).toBe(env.id)
+    store.delete(env.id)
+    expect(store.selected()).toBeUndefined()
+  })
+
+  it('selectRepo requires explicit selection and clears on env change', () => {
+    const env = store.create()
+    store.select(env.id)
+    expect(() => store.selectRepo('DangoSys/buckyball')).toThrow(/no component/)
+    const man = store.load()
+    const rec = man.environments.find(e => e.id === env.id)!
+    rec.components.push({
+      owner: 'DangoSys',
+      repo: 'buckyball',
+      url: 'https://github.com/DangoSys/buckyball.git',
+      dir: 'buckyball',
+    })
+    writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(man, null, 2)}\n`)
+    expect(store.selectRepo('DangoSys/buckyball')).toBe('DangoSys/buckyball')
+    expect(store.selectedRepo()).toBe('DangoSys/buckyball')
+    const env2 = store.create()
+    store.select(env2.id)
+    expect(store.selectedRepo()).toBeUndefined()
+  })
+
   it('addComponent clones and reset cleans', () => {
     const bare = join(root, 'bare.git')
     mkdirSync(bare)

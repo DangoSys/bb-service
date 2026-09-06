@@ -14,4 +14,6 @@ export interface EnvRecord {
 export interface EnvManifest {
   version: 1
   environments: EnvRecord[]
+  selectedId?: string
+  selectedRepoRef?: string
 }

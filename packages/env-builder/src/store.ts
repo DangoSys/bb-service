@@ -68,7 +68,65 @@ export class EnvStore {
     const env = manifest.environments[idx]
     rmSync(env.path, { recursive: true, force: true })
     manifest.environments.splice(idx, 1)
+    if (manifest.selectedId === id) {
+      delete manifest.selectedId
+      delete manifest.selectedRepoRef
+    }
     this.save(manifest)
+  }
+
+  select(id: string): EnvRecord {
+    const manifest = this.load()
+    const env = manifest.environments.find(e => e.id === id)
+    if (!env) throw new Error(`env-builder: unknown environment ${id}`)
+    if (manifest.selectedId !== id) delete manifest.selectedRepoRef
+    manifest.selectedId = id
+    this.save(manifest)
+    return env
+  }
+
+  selected(): EnvRecord | undefined {
+    const manifest = this.load()
+    if (!manifest.selectedId) return undefined
+    return manifest.environments.find(e => e.id === manifest.selectedId)
+  }
+
+  selectRepo(ref: string): string {
+    const env = this.selected()
+    if (!env) throw new Error('env-builder: no environment selected')
+    const comp = env.components.find(c => `${c.owner}/${c.repo}` === ref)
+    if (!comp) throw new Error(`env-builder: environment ${env.id} has no component ${ref}`)
+    const manifest = this.load()
+    manifest.selectedRepoRef = ref
+    this.save(manifest)
+    return ref
+  }
+
+  selectedRepo(): string | undefined {
+    const manifest = this.load()
+    if (!manifest.selectedRepoRef) return undefined
+    const env = this.selected()
+    if (!env) return undefined
+    const comp = env.components.find(c => `${c.owner}/${c.repo}` === manifest.selectedRepoRef)
+    if (!comp) return undefined
+    return manifest.selectedRepoRef
+  }
+
+  componentPath(name: string): string {
+    const env = this.selected()
+    if (!env) throw new Error('env-builder: no environment selected')
+    const comp = env.components.find(c => c.repo === name)
+    if (!comp) throw new Error(`env-builder: environment ${env.id} has no component ${name}`)
+    return join(env.path, comp.dir)
+  }
+
+  ensureComponent(name: string): string {
+    const repo = this.selectedRepo()
+    if (repo === undefined) throw new Error('env-builder: no repository selected')
+    if (repo.split('/')[1] !== name) throw new Error(`env-builder: selected repository is ${repo}, not */${name}`)
+    const dir = this.componentPath(name)
+    if (!existsSync(join(dir, '.git'))) throw new Error(`env-builder: component not cloned: ${name}`)
+    return dir
   }
 
   addComponent(envId: string, ref: string): string {
