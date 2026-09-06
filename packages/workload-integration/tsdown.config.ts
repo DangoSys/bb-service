@@ -5,9 +5,11 @@ import { defineConfig } from 'tsdown'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const require = createRequire(import.meta.url)
-const undiciRoot = dirname(require.resolve('undici/package.json', {
-  paths: [join(here, '../..'), here],
-}))
+const undiciRoot = dirname(
+  require.resolve('undici/package.json', {
+    paths: [join(here, '../..'), here],
+  }),
+)
 
 export default defineConfig({
   entry: ['src/index.ts'],

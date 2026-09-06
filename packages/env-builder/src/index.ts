@@ -35,71 +35,85 @@ export default class EnvBuilder extends Service {
 
     const text = (value: string) => [{ type: 'text' as const, text: value }]
 
-    ctx.tools.register(defineTool({
-      name: 'env_list',
-      description: 'List environments and their GitHub components under environment/projectN.',
-      parameters: {},
-      output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
-      execute: async () => JSON.stringify(this.store.list(), null, 2),
-    }))
+    ctx.tools.register(
+      defineTool({
+        name: 'env_list',
+        description: 'List environments and their GitHub components under environment/projectN.',
+        parameters: {},
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async () => JSON.stringify(this.store.list(), null, 2),
+      }),
+    )
 
-    ctx.tools.register(defineTool({
-      name: 'env_create',
-      description: 'Create an empty environment directory environment/projectN and register it.',
-      parameters: {},
-      output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
-      execute: async () => JSON.stringify(this.store.create()),
-    }))
+    ctx.tools.register(
+      defineTool({
+        name: 'env_create',
+        description: 'Create an empty environment directory environment/projectN and register it.',
+        parameters: {},
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async () => JSON.stringify(this.store.create()),
+      }),
+    )
 
-    ctx.tools.register(defineTool({
-      name: 'env_add_component',
-      description: 'Clone owner/repo or GitHub URL into an environment as a component.',
-      parameters: {
-        env: { type: 'string', required: true, description: 'Environment id, e.g. project1' },
-        repo: { type: 'string', required: true, description: 'owner/repo or https://github.com/owner/repo' },
-      },
-      output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
-      execute: async (args) => this.store.addComponent(args.env, args.repo),
-    }))
+    ctx.tools.register(
+      defineTool({
+        name: 'env_add_component',
+        description: 'Clone owner/repo or GitHub URL into an environment as a component.',
+        parameters: {
+          env: { type: 'string', required: true, description: 'Environment id, e.g. project1' },
+          repo: { type: 'string', required: true, description: 'owner/repo or https://github.com/owner/repo' },
+        },
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async args => this.store.addComponent(args.env, args.repo),
+      }),
+    )
 
-    ctx.tools.register(defineTool({
-      name: 'env_reset',
-      description: 'git reset --hard && git clean -fd for every component in the environment.',
-      parameters: {
-        env: { type: 'string', required: true, description: 'Environment id' },
-      },
-      output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
-      execute: async (args) => {
-        this.store.reset(args.env)
-        return `reset ${args.env}`
-      },
-    }))
+    ctx.tools.register(
+      defineTool({
+        name: 'env_reset',
+        description: 'git reset --hard && git clean -fd for every component in the environment.',
+        parameters: {
+          env: { type: 'string', required: true, description: 'Environment id' },
+        },
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async args => {
+          this.store.reset(args.env)
+          return `reset ${args.env}`
+        },
+      }),
+    )
 
-    ctx.tools.register(defineTool({
-      name: 'env_delete',
-      description: 'Delete an environment directory and remove it from the manifest.',
-      parameters: {
-        env: { type: 'string', required: true, description: 'Environment id' },
-      },
-      output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
-      execute: async (args) => {
-        this.store.delete(args.env)
-        return `deleted ${args.env}`
-      },
-    }))
+    ctx.tools.register(
+      defineTool({
+        name: 'env_delete',
+        description: 'Delete an environment directory and remove it from the manifest.',
+        parameters: {
+          env: { type: 'string', required: true, description: 'Environment id' },
+        },
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async args => {
+          this.store.delete(args.env)
+          return `deleted ${args.env}`
+        },
+      }),
+    )
 
-    ctx.effect(() => ctx.webServer.register({
-      kind: 'prefix',
-      path: '/integrations/env-builder',
-      handler: async (req, res) => {
-        try {
-          await this.handle(req, res)
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err)
-          write(res, 500, 'text/plain; charset=utf-8', message)
-        }
-      },
-    }), 'env-builder: api')
+    ctx.effect(
+      () =>
+        ctx.webServer.register({
+          kind: 'prefix',
+          path: '/integrations/env-builder',
+          handler: async (req, res) => {
+            try {
+              await this.handle(req, res)
+            } catch (err) {
+              const message = err instanceof Error ? err.message : String(err)
+              write(res, 500, 'text/plain; charset=utf-8', message)
+            }
+          },
+        }),
+      'env-builder: api',
+    )
   }
 
   private async handle(req: IncomingMessage, res: ServerResponse) {

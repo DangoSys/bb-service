@@ -4,4 +4,9 @@ lib/
 .DS_Store
 .env
 .dsh/
-workspace/
+!.dsh/skills/
+superpowers/
+environment/
+coverage/
+.vitest/
+test-results/

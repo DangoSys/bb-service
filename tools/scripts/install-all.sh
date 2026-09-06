@@ -14,29 +14,35 @@ mkdir -p "$DSH_HOME"
 cp "$ROOT/.env" "$DSH_HOME/.env"
 
 # ===------------------------------------------------------===#
-# Step 2. Install deepseek-harness and build it
+# Step 2. Install harness dependencies
+# ===------------------------------------------------------===#
+cd "$ROOT"
+pnpm install --frozen-lockfile
+
+# ===------------------------------------------------------===#
+# Step 3. Install deepseek-harness and build it
 # ===------------------------------------------------------===#
 git submodule update --init
 cd "$DSH"
-pnpm install
+pnpm install --frozen-lockfile
 pnpm run build
 
 # ===------------------------------------------------------===#
-# Step 3. Build local packages
+# Step 4. Build local packages
 # ===------------------------------------------------------===#
 for pkg in "$ROOT"/packages/*/; do
   if [ -f "$pkg/package.json" ]; then
-    (cd "$pkg" && pnpm install && pnpm build)
+    (cd "$pkg" && pnpm install --frozen-lockfile && pnpm build)
   fi
 done
 
 # ===------------------------------------------------------===#
-# Step 4. Install local plugins into profile
+# Step 5. Install local plugins into profile
 # ===------------------------------------------------------===#
 pnpm dsh plugin --profile web add "$ROOT"/packages/*/
 
 # ===------------------------------------------------------===#
-# Step 5. Install third-party plugins from npm
+# Step 6. Install third-party plugins from npm
 # ===------------------------------------------------------===#
 # dsh-better-sidebar: first add may fail on pnpm 11 blocking node-pty; deps are written.
 set +e

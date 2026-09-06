@@ -3,6 +3,7 @@
 Harness helps develop with buckyball.
 
 ### Required environment
+
 ```
 pnpm
 ```
@@ -12,8 +13,8 @@ pnpm
 ```sh
 git clone https://github.com/DangoSys/harness.git
 cd harness/
-cp .env.example .env   
-# type in the variables 
+cp .env.example .env
+# type in the variables
 
 ./tools/scripts/install-all.sh
 ```

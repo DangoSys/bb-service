@@ -8,13 +8,7 @@
  */
 
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import {
-  EnvHttpProxyAgent,
-  ProxyAgent,
-  Socks5ProxyAgent,
-  fetch as undiciFetch,
-  type Dispatcher,
-} from 'undici'
+import { EnvHttpProxyAgent, ProxyAgent, Socks5ProxyAgent, fetch as undiciFetch, type Dispatcher } from 'undici'
 
 /** Pick the first non-empty proxy env var. */
 function proxyUrl(): string | undefined {
@@ -48,7 +42,10 @@ export interface ModelInfoConfig {
  * @returns the normalized "<owner>/<name>" or single-segment id.
  */
 function parseModelId(input: string): string {
-  const trimmed = input.trim().replace(/\/+$/, '').replace(/\.git$/, '')
+  const trimmed = input
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\.git$/, '')
   let path = trimmed
   try {
     path = new URL(trimmed).pathname.replace(/^\/+/, '')
@@ -76,8 +73,8 @@ async function fetchText(url: string, config: ModelInfoConfig, signal: AbortSign
   })
   if (response.status === 401) {
     throw new Error(
-      `HuggingFace returned 401 Authentication required for ${url}: `
-      + 'export HF_TOKEN (a Read token) in the dsh launch environment and retry',
+      `HuggingFace returned 401 Authentication required for ${url}: ` +
+        'export HF_TOKEN (a Read token) in the dsh launch environment and retry',
     )
   }
   if (response.status === 404) throw new Error(`not found on HuggingFace: ${url}`)
@@ -94,8 +91,8 @@ export function defineModelInfoTool(config: ModelInfoConfig) {
   return defineTool({
     name: 'buckyball_model_info',
     description:
-      '拉取 HuggingFace 模型仓库的 metadata 与文件列表（Hub API）。用户给出模型链接时优先调用。'
-      + '接受完整 URL 或裸 model id。请求发往 HF_ENDPOINT（默认 https://huggingface.co）；',
+      '拉取 HuggingFace 模型仓库的 metadata 与文件列表（Hub API）。用户给出模型链接时优先调用。' +
+      '接受完整 URL 或裸 model id。请求发往 HF_ENDPOINT（默认 https://huggingface.co）；',
     parameters: {
       model: {
         type: 'string',
@@ -112,7 +109,10 @@ export function defineModelInfoTool(config: ModelInfoConfig) {
       if (!id || id.includes('..')) throw new Error(`cannot parse a HuggingFace model id from: ${args.model}`)
       const endpoint = (process.env.HF_ENDPOINT ?? 'https://huggingface.co').replace(/\/+$/, '')
 
-      const info = JSON.parse(await fetchText(`${endpoint}/api/models/${id}`, config, exec.signal)) as Record<string, unknown>
+      const info = JSON.parse(await fetchText(`${endpoint}/api/models/${id}`, config, exec.signal)) as Record<
+        string,
+        unknown
+      >
       const siblings = Array.isArray(info.siblings)
         ? (info.siblings as { rfilename: string }[]).map(sibling => sibling.rfilename)
         : []

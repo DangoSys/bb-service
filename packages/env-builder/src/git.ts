@@ -10,7 +10,10 @@ export function cloneRepo(url: string, dir: string): void {
 
 export function resetRepo(dir: string): void {
   if (!existsSync(join(dir, '.git'))) throw new Error(`env-builder: not a git repo ${dir}`)
-  for (const args of [['reset', '--hard'], ['clean', '-fd']] as const) {
+  for (const args of [
+    ['reset', '--hard'],
+    ['clean', '-fd'],
+  ] as const) {
     const r = spawnSync('git', [...args], { cwd: dir, stdio: 'inherit' })
     if (r.status !== 0) {
       throw new Error(`env-builder: git ${args.join(' ')} failed in ${dir}`)

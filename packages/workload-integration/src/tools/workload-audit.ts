@@ -72,22 +72,16 @@ function modelCmakeEntries(content: string): string[] {
   return [...block.matchAll(/"([^"]+)"/g)].map(match => match[1])
 }
 
-const HANDOFF_SECTIONS = [
-  'Artifacts',
-  'Canonical Reference',
-  'Local Run',
-  'Build Binding',
-  'Known Limitation',
-]
+const HANDOFF_SECTIONS = ['Artifacts', 'Canonical Reference', 'Local Run', 'Build Binding', 'Known Limitation']
 
 export function defineWorkloadAuditTool(repoPath: () => string) {
   return defineTool({
     name: 'buckyball_workload_audit',
     description:
-      '对一个初始适配阶段的 ModelTest e2e workload 做只读终检：模型目录存在、'
-      + 'canonical 参考输出产物存在、三处注册项齐全、HANDOFF.md 含规定小节。'
-      + '在本地 CPU（或超时后的 GPU）跑通并与参考对齐之后调用；交付要求 ACCEPT。'
-      + '需要先 ensure_repo({ name: "buckyball" })。',
+      '对一个初始适配阶段的 ModelTest e2e workload 做只读终检：模型目录存在、' +
+      'canonical 参考输出产物存在、三处注册项齐全、HANDOFF.md 含规定小节。' +
+      '在本地 CPU（或超时后的 GPU）跑通并与参考对齐之后调用；交付要求 ACCEPT。' +
+      '需要先 ensure_repo({ name: "buckyball" })。',
     parameters: {
       model: {
         type: 'string',
@@ -111,11 +105,7 @@ export function defineWorkloadAuditTool(repoPath: () => string) {
       const bbTests = resolve(root, 'bb-tests')
       const referenceArtifact = resolveWithin(bbTests, args.referenceArtifact, 'referenceArtifact')
 
-      const modelDir = join(
-        root,
-        'bb-tests/workloads/src/ModelTest/e2e/models/models',
-        args.model,
-      )
+      const modelDir = join(root, 'bb-tests/workloads/src/ModelTest/e2e/models/models', args.model)
       const lines = [`# Buckyball workload audit: ${args.model}`]
       const failures: string[] = []
       const sourceNames = await names(modelDir)
@@ -135,7 +125,7 @@ export function defineWorkloadAuditTool(repoPath: () => string) {
       lines.push('', '## Registration')
       const modelKey = normalizeModelKey(args.model)
       const e2eModels = join(root, 'bb-tests/workloads/src/ModelTest/e2e/models')
-      const registrations: { label: string, path: string, ok: boolean }[] = []
+      const registrations: { label: string; path: string; ok: boolean }[] = []
 
       const modelsSub = await readText(join(e2eModels, 'models/CMakeLists.txt'))
       registrations.push({
@@ -152,10 +142,7 @@ export function defineWorkloadAuditTool(repoPath: () => string) {
         ok: resetItems.some(item => normalizeModelKey(item) === modelKey),
       })
 
-      const bbdevStep = join(
-        root,
-        'bbdev/api/steps/workload/01_build_event.step.py',
-      )
+      const bbdevStep = join(root, 'bbdev/api/steps/workload/01_build_event.step.py')
       const bbdevContent = await readText(bbdevStep)
       const cmakeEntries = bbdevContent === undefined ? [] : modelCmakeEntries(bbdevContent)
       registrations.push({

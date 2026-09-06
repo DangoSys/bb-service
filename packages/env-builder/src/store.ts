@@ -1,11 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { nextProjectId } from './ids.ts'
 import { parseRepoRef } from './parse.ts'
@@ -22,8 +15,8 @@ export class EnvStore {
   private projectDirs(): string[] {
     if (!existsSync(this.root)) return []
     return readdirSync(this.root, { withFileTypes: true })
-      .filter((e) => e.isDirectory() && /^project\d+$/.test(e.name))
-      .map((e) => e.name)
+      .filter(e => e.isDirectory() && /^project\d+$/.test(e.name))
+      .map(e => e.name)
   }
 
   load(): EnvManifest {
@@ -52,14 +45,14 @@ export class EnvStore {
   }
 
   get(id: string): EnvRecord {
-    const env = this.load().environments.find((e) => e.id === id)
+    const env = this.load().environments.find(e => e.id === id)
     if (!env) throw new Error(`env-builder: unknown environment ${id}`)
     return env
   }
 
   create(): EnvRecord {
     const manifest = this.load()
-    const id = nextProjectId(manifest.environments.map((e) => e.id))
+    const id = nextProjectId(manifest.environments.map(e => e.id))
     const path = join(this.root, id)
     mkdirSync(path, { recursive: true })
     const env: EnvRecord = { id, path, components: [] }
@@ -70,7 +63,7 @@ export class EnvStore {
 
   delete(id: string): void {
     const manifest = this.load()
-    const idx = manifest.environments.findIndex((e) => e.id === id)
+    const idx = manifest.environments.findIndex(e => e.id === id)
     if (idx < 0) throw new Error(`env-builder: unknown environment ${id}`)
     const env = manifest.environments[idx]
     rmSync(env.path, { recursive: true, force: true })
@@ -81,9 +74,9 @@ export class EnvStore {
   addComponent(envId: string, ref: string): string {
     const parsed = parseRepoRef(ref)
     const manifest = this.load()
-    const env = manifest.environments.find((e) => e.id === envId)
+    const env = manifest.environments.find(e => e.id === envId)
     if (!env) throw new Error(`env-builder: unknown environment ${envId}`)
-    if (env.components.some((c) => c.dir === parsed.dir)) {
+    if (env.components.some(c => c.dir === parsed.dir)) {
       throw new Error(`env-builder: duplicate component dir ${parsed.dir} in ${envId}`)
     }
     const dir = join(env.path, parsed.dir)
