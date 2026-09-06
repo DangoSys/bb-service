@@ -3,7 +3,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DSH="$ROOT/thirdparty/deepseek-harness"
-PROFILE="$ROOT/.dsh/profiles/web"
 
 export DSH_HOME="$ROOT/.dsh" DSH_PROFILE=web CI=true
 
@@ -31,9 +30,7 @@ pnpm run build
 # Step 4. Build local packages
 # ===------------------------------------------------------===#
 for pkg in "$ROOT"/packages/*/; do
-  if [ -f "$pkg/package.json" ]; then
-    (cd "$pkg" && pnpm install --frozen-lockfile && pnpm build)
-  fi
+  (cd "$pkg" && pnpm install --frozen-lockfile && pnpm build)
 done
 
 # ===------------------------------------------------------===#
@@ -44,9 +41,4 @@ pnpm dsh plugin --profile web add "$ROOT"/packages/*/
 # ===------------------------------------------------------===#
 # Step 6. Install third-party plugins from npm
 # ===------------------------------------------------------===#
-# dsh-better-sidebar: first add may fail on pnpm 11 blocking node-pty; deps are written.
-set +e
-pnpm dsh plugin --profile web add dsh-better-sidebar@latest
-set -e
-(cd "$PROFILE" && pnpm approve-builds --all)
 pnpm dsh plugin --profile web add dsh-better-sidebar@latest
