@@ -30,7 +30,9 @@ pnpm run build
 # Step 4. Build local packages
 # ===------------------------------------------------------===#
 for pkg in "$ROOT"/packages/*/; do
-  (cd "$pkg" && pnpm install --frozen-lockfile && pnpm build)
+  if [ -f "$pkg/package.json" ]; then
+    (cd "$pkg" && pnpm install --frozen-lockfile && pnpm build)
+  fi
 done
 
 # ===------------------------------------------------------===#
@@ -41,4 +43,4 @@ pnpm dsh plugin --profile web add "$ROOT"/packages/*/
 # ===------------------------------------------------------===#
 # Step 6. Install third-party plugins from npm
 # ===------------------------------------------------------===#
-pnpm dsh plugin --profile web add dsh-better-sidebar@latest
+PROFILE="$ROOT/.dsh/profiles/web"; set +e; pnpm dsh plugin --profile web add dsh-better-sidebar@latest; set -e; (cd "$PROFILE" && pnpm approve-builds --all); pnpm dsh plugin --profile web add dsh-better-sidebar@latest
