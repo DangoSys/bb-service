@@ -31,16 +31,27 @@ declare module '@deepseek-ai/cordis' {
       path(name: string): string
       get(name: string): string
       ensure(name: string): string
+      readonly watchlist: readonly string[]
+      readonly selected: string | undefined
     }
   }
 }
+function selectedRepoPath(ctx: Context): string {
+  const repo = ctx.repos.selected
+  if (repo === undefined) throw new Error('workload integration requires a selected repository')
+  if (!ctx.repos.watchlist.includes(repo)) throw new Error('selected repository is not in the watchlist: ' + repo)
+  const separator = repo.indexOf('/')
+  if (separator <= 0 || separator === repo.length - 1)
+    throw new Error('selected repository must use owner/name format: ' + repo)
+  return ctx.repos.get(repo.slice(separator + 1))
+}
 
 export function apply(ctx: Context, config: Config): void {
-  const buckyball = () => ctx.repos.get('buckyball')
+  const buckyball = () => selectedRepoPath(ctx)
   ctx.systemPrompt.section({
     name: 'buckyball:workload',
     order: 60,
-    text: playbookText(ctx.repos.path('buckyball')),
+    text: () => (ctx.repos.selected === undefined ? '' : playbookText(buckyball())),
   })
   ctx.tools.register(defineModelInfoTool(config))
   ctx.tools.register(defineExistingModelsIndexTool(buckyball))
