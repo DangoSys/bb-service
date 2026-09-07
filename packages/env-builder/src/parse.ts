@@ -25,6 +25,6 @@ export function parseRepoRef(input: string): {
     owner,
     repo,
     url: `https://github.com/${owner}/${repo}.git`,
-    dir: repo,
+    dir: `${owner}/${repo}`,
   }
 }
