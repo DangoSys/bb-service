@@ -135,7 +135,6 @@ export default class EnvBuilder extends Service {
       }),
     )
 
-
     ctx.tools.register(
       defineTool({
         name: 'env_bind_component_session',
@@ -382,7 +381,6 @@ export default class EnvBuilder extends Service {
       write(res, 200, 'application/json; charset=utf-8', JSON.stringify(this.store.rename(id, body.id)))
       return
     }
-
 
     if (method === 'POST' && action === 'component-session') {
       let body: { repo?: string; sessionId?: string }
