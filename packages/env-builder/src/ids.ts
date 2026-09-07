@@ -2,7 +2,7 @@ export function nextProjectId(existingIds: string[]): string {
   const used = new Set<number>()
   for (const id of existingIds) {
     const m = /^project(\d+)$/.exec(id)
-    if (!m) throw new Error(`env-builder: invalid environment id "${id}"`)
+    if (!m) continue
     used.add(Number(m[1]))
   }
   let n = 1
