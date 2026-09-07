@@ -276,9 +276,7 @@ export class EnvStore {
     if (!env) throw new Error(`env-builder: unknown environment ${envId}`)
     for (const c of env.components) {
       if (c.sessionId === sessionId) {
-        throw new Error(
-          `env-builder: session ${sessionId} bound to ${c.owner}/${c.repo}; removeComponent instead`,
-        )
+        throw new Error(`env-builder: session ${sessionId} bound to ${c.owner}/${c.repo}; removeComponent instead`)
       }
     }
     const idx = env.sessionIds.indexOf(sessionId)
