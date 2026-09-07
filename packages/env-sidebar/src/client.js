@@ -50,7 +50,7 @@ window.__ModuleLoader__.load({
 .dsh-env-session:hover{background:#f8fafc}
 .dsh-env-session.on{background:#eff6ff;border-color:#bfdbfe}
 .dsh-env-mark{width:8px;height:8px;border-radius:2px;flex:0 0 auto}
-.dsh-env-mark.session{background:#2563eb}
+.dsh-env-mark.session{background:#2b6cb0}
 .dsh-env-mark.subagent{background:#7c3aed}
 .dsh-env-session-kids{display:flex;flex-direction:column;gap:4px;margin-left:14px;padding-left:10px;border-left:1px solid var(--dsw-alias-border-l3,#e5e7eb)}
 .dsh-env-err{color:#b42318;white-space:pre-wrap;font-size:12px}
