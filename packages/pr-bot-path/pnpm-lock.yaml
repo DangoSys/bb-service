@@ -8,12 +8,6 @@ importers:
 
   .:
     devDependencies:
-      '@dangosys/dsh-open-source-collaboration':
-        specifier: link:../collaboration
-        version: link:../collaboration
-      '@dangosys/dsh-singularity':
-        specifier: link:../singularity
-        version: link:../singularity
       '@deepseek-ai/cordis':
         specifier: link:../../thirdparty/deepseek-harness/vendor/cordis
         version: link:../../thirdparty/deepseek-harness/vendor/cordis
