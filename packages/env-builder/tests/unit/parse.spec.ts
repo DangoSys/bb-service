@@ -18,4 +18,12 @@ describe('parseRepoRef', () => {
   it('throws on garbage', () => {
     expect(() => parseRepoRef('not a repo')).toThrow(/env-builder/)
   })
+
+  it('throws on . or .. segments', () => {
+    expect(() => parseRepoRef('owner/.')).toThrow(/invalid repo ref/)
+    expect(() => parseRepoRef('owner/..')).toThrow(/invalid repo ref/)
+    expect(() => parseRepoRef('./repo')).toThrow(/invalid repo ref/)
+    expect(() => parseRepoRef('../repo')).toThrow(/invalid repo ref/)
+    expect(() => parseRepoRef('https://github.com/owner/..')).toThrow(/invalid repo ref/)
+  })
 })
