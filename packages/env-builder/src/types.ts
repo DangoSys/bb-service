@@ -9,6 +9,7 @@ export interface EnvRecord {
   id: string
   path: string
   components: EnvComponent[]
+  running: boolean
 }
 
 export interface EnvManifest {

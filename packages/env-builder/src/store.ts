@@ -32,6 +32,11 @@ export class EnvStore {
     if (raw.version !== 1 || !Array.isArray(raw.environments)) {
       throw new Error(`env-builder: invalid manifest at ${path}`)
     }
+    for (const env of raw.environments) {
+      if (typeof env.running !== 'boolean') {
+        throw new Error(`env-builder: environment ${env.id} missing boolean running`)
+      }
+    }
     return raw
   }
 
@@ -55,7 +60,7 @@ export class EnvStore {
     const id = nextProjectId(manifest.environments.map(e => e.id))
     const path = join(this.root, id)
     mkdirSync(path, { recursive: true })
-    const env: EnvRecord = { id, path, components: [] }
+    const env: EnvRecord = { id, path, components: [], running: false }
     manifest.environments.push(env)
     this.save(manifest)
     return env
@@ -144,6 +149,16 @@ export class EnvStore {
     env.components.push(parsed)
     this.save(manifest)
     return dir
+  }
+
+  setRunning(id: string, running: boolean): EnvRecord {
+    if (typeof running !== 'boolean') throw new Error('env-builder: running must be boolean')
+    const manifest = this.load()
+    const env = manifest.environments.find(e => e.id === id)
+    if (!env) throw new Error(`env-builder: unknown environment ${id}`)
+    env.running = running
+    this.save(manifest)
+    return env
   }
 
   reset(envId: string): void {
