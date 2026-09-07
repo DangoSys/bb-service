@@ -135,6 +135,33 @@ export default class EnvBuilder extends Service {
       }),
     )
 
+
+    ctx.tools.register(
+      defineTool({
+        name: 'env_attach_session',
+        description: 'Attach a session id to an environment session tree.',
+        parameters: {
+          env: { type: 'string', required: true, description: 'Environment id' },
+          sessionId: { type: 'string', required: true, description: 'Session id' },
+        },
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async args => JSON.stringify(this.store.attachSession(args.env, args.sessionId)),
+      }),
+    )
+
+    ctx.tools.register(
+      defineTool({
+        name: 'env_detach_session',
+        description: 'Detach a session id from an environment.',
+        parameters: {
+          env: { type: 'string', required: true, description: 'Environment id' },
+          sessionId: { type: 'string', required: true, description: 'Session id' },
+        },
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async args => JSON.stringify(this.store.detachSession(args.env, args.sessionId)),
+      }),
+    )
+
     ctx.tools.register(
       defineTool({
         name: 'env_set_running',
@@ -214,7 +241,7 @@ export default class EnvBuilder extends Service {
         res,
         200,
         'application/json; charset=utf-8',
-        JSON.stringify(env ? { id: env.id, repo, running: env.running } : null),
+        JSON.stringify(env ? { id: env.id, repo, running: env.running, sessionIds: env.sessionIds } : null),
       )
       return
     }
@@ -312,6 +339,31 @@ export default class EnvBuilder extends Service {
         'application/json; charset=utf-8',
         JSON.stringify(this.store.setComponentStatus(id, body.repo, body.status)),
       )
+      return
+    }
+
+
+    if (method === 'POST' && action === 'sessions') {
+      let body: { sessionId?: string }
+      try {
+        body = JSON.parse(await readBody(req)) as { sessionId?: string }
+      } catch {
+        throw new HttpError('env-builder: invalid json body', 400)
+      }
+      if (!body.sessionId) throw new HttpError('env-builder: missing session id', 400)
+      write(res, 200, 'application/json; charset=utf-8', JSON.stringify(this.store.attachSession(id, body.sessionId)))
+      return
+    }
+
+    if (method === 'DELETE' && action === 'sessions') {
+      let body: { sessionId?: string }
+      try {
+        body = JSON.parse(await readBody(req)) as { sessionId?: string }
+      } catch {
+        throw new HttpError('env-builder: invalid json body', 400)
+      }
+      if (!body.sessionId) throw new HttpError('env-builder: missing session id', 400)
+      write(res, 200, 'application/json; charset=utf-8', JSON.stringify(this.store.detachSession(id, body.sessionId)))
       return
     }
 
