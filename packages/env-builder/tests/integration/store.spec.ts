@@ -22,11 +22,13 @@ describe('EnvStore', () => {
     const env = store.create()
     expect(env.id).toBe('project1')
     expect(env.running).toBe(false)
+    expect(env.sessionIds).toEqual([])
     expect(existsSync(env.path)).toBe(true)
     const man = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'))
     expect(man.version).toBe(1)
     expect(man.environments).toHaveLength(1)
     expect(man.environments[0].running).toBe(false)
+    expect(man.environments[0].sessionIds).toEqual([])
   })
 
   it('delete removes dir and manifest entry', () => {
@@ -172,5 +174,17 @@ describe('EnvStore', () => {
     expect(store.get(env.id).components).toHaveLength(0)
     expect(existsSync(dir)).toBe(false)
     expect(store.load().selectedRepoRef).toBeUndefined()
+  })
+
+  it('attachSession and detachSession throw on missing mapping', () => {
+    const env = store.create()
+    expect(store.attachSession(env.id, 's1').sessionIds).toEqual(['s1'])
+    expect(() => store.attachSession(env.id, 's1')).toThrow(/already has session/)
+    expect(store.detachSession(env.id, 's1').sessionIds).toEqual([])
+    expect(() => store.detachSession(env.id, 's1')).toThrow(/has no session/)
+    const man = store.load()
+    delete (man.environments[0] as { sessionIds?: string[] }).sessionIds
+    writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(man, null, 2)}\n`)
+    expect(() => store.load()).toThrow(/missing sessionIds/)
   })
 })
