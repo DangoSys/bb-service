@@ -213,6 +213,24 @@ describe('EnvStore', () => {
     expect(store.get(env.id).components).toHaveLength(0)
   })
 
+
+  it('detachSession throws when session is bound to a component', () => {
+    const env = store.create()
+    const man = store.load()
+    const rec = man.environments.find(e => e.id === env.id)!
+    mkdirSync(join(env.path, 'DangoSys/buckyball'), { recursive: true })
+    rec.components.push({
+      owner: 'DangoSys',
+      repo: 'buckyball',
+      url: 'https://github.com/DangoSys/buckyball.git',
+      dir: 'DangoSys/buckyball',
+      status: 'ready',
+    })
+    writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(man, null, 2)}\n`)
+    store.bindComponentSession(env.id, 'DangoSys/buckyball', 's1')
+    expect(() => store.detachSession(env.id, 's1')).toThrow(/removeComponent instead/)
+  })
+
   it('attachSession and detachSession throw on missing mapping', () => {
     const env = store.create()
     expect(store.attachSession(env.id, 's1').sessionIds).toEqual(['s1'])
