@@ -264,7 +264,7 @@ export default class EnvBuilder extends Service {
     }
 
     const m = path.match(
-      new RegExp(`^${base}/environments/([^/]+)(?:/(components|component-status|reset|select|running))?$`),
+      new RegExp(`^${base}/environments/([^/]+)(?:/(components|component-status|sessions|reset|select|running))?$`),
     )
     if (!m) throw new HttpError(`env-builder: bad path ${path}`, 404)
     const id = decodeURIComponent(m[1])
