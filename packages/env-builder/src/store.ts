@@ -233,7 +233,6 @@ export class EnvStore {
     return comp
   }
 
-
   bindComponentSession(envId: string, ref: string, sessionId: string): EnvComponent {
     if (typeof sessionId !== 'string' || !sessionId) throw new Error('env-builder: missing session id')
     const manifest = this.load()
