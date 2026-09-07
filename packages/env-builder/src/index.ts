@@ -137,6 +137,20 @@ export default class EnvBuilder extends Service {
 
     ctx.tools.register(
       defineTool({
+        name: 'env_bind_component_session',
+        description: 'Bind a session id to a component; throws if missing or already bound.',
+        parameters: {
+          env: { type: 'string', required: true, description: 'Environment id' },
+          repo: { type: 'string', required: true, description: 'owner/name' },
+          sessionId: { type: 'string', required: true, description: 'Session id' },
+        },
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async args => JSON.stringify(this.store.bindComponentSession(args.env, args.repo, args.sessionId)),
+      }),
+    )
+
+    ctx.tools.register(
+      defineTool({
         name: 'env_attach_session',
         description: 'Attach a session id to an environment session tree.',
         parameters: {
@@ -277,7 +291,7 @@ export default class EnvBuilder extends Service {
 
     const m = path.match(
       new RegExp(
-        `^${base}/environments/([^/]+)(?:/(components|component-status|sessions|reset|select|running|rename))?$`,
+        `^${base}/environments/([^/]+)(?:/(components|component-status|component-session|sessions|reset|select|running|rename))?$`,
       ),
     )
     if (!m) throw new HttpError(`env-builder: bad path ${path}`, 404)
@@ -365,6 +379,24 @@ export default class EnvBuilder extends Service {
       }
       if (!body.id) throw new HttpError('env-builder: missing new environment id', 400)
       write(res, 200, 'application/json; charset=utf-8', JSON.stringify(this.store.rename(id, body.id)))
+      return
+    }
+
+    if (method === 'POST' && action === 'component-session') {
+      let body: { repo?: string; sessionId?: string }
+      try {
+        body = JSON.parse(await readBody(req)) as { repo?: string; sessionId?: string }
+      } catch {
+        throw new HttpError('env-builder: invalid json body', 400)
+      }
+      if (!body.repo) throw new HttpError('env-builder: missing repo', 400)
+      if (!body.sessionId) throw new HttpError('env-builder: missing session id', 400)
+      write(
+        res,
+        200,
+        'application/json; charset=utf-8',
+        JSON.stringify(this.store.bindComponentSession(id, body.repo, body.sessionId)),
+      )
       return
     }
 

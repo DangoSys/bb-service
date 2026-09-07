@@ -49,6 +49,16 @@ export class EnvStore {
       }
       for (const c of env.components) {
         parseComponentStatus(c.status)
+        if (c.sessionId !== undefined) {
+          if (typeof c.sessionId !== 'string' || !c.sessionId) {
+            throw new Error(`env-builder: environment ${env.id} component ${c.owner}/${c.repo} has invalid sessionId`)
+          }
+          if (!env.sessionIds.includes(c.sessionId)) {
+            throw new Error(
+              `env-builder: environment ${env.id} component ${c.owner}/${c.repo} sessionId ${c.sessionId} not in sessionIds`,
+            )
+          }
+        }
       }
     }
     return raw
@@ -195,7 +205,17 @@ export class EnvStore {
     if (!env) throw new Error(`env-builder: unknown environment ${envId}`)
     const idx = env.components.findIndex(c => `${c.owner}/${c.repo}` === ref)
     if (idx < 0) throw new Error(`env-builder: environment ${envId} has no component ${ref}`)
-    const [comp] = env.components.splice(idx, 1)
+    const comp = env.components[idx]
+    if (comp.sessionId) {
+      const sidx = env.sessionIds.indexOf(comp.sessionId)
+      if (sidx < 0) {
+        throw new Error(
+          `env-builder: environment ${envId} component ${ref} sessionId ${comp.sessionId} not in sessionIds`,
+        )
+      }
+      env.sessionIds.splice(sidx, 1)
+    }
+    env.components.splice(idx, 1)
     rmSync(join(env.path, comp.dir), { recursive: true, force: true })
     if (manifest.selectedRepoRef === ref) delete manifest.selectedRepoRef
     this.save(manifest)
@@ -209,6 +229,29 @@ export class EnvStore {
     const comp = env.components.find(c => `${c.owner}/${c.repo}` === ref)
     if (!comp) throw new Error(`env-builder: environment ${envId} has no component ${ref}`)
     comp.status = parsed
+    this.save(manifest)
+    return comp
+  }
+
+  bindComponentSession(envId: string, ref: string, sessionId: string): EnvComponent {
+    if (typeof sessionId !== 'string' || !sessionId) throw new Error('env-builder: missing session id')
+    const manifest = this.load()
+    const env = manifest.environments.find(e => e.id === envId)
+    if (!env) throw new Error(`env-builder: unknown environment ${envId}`)
+    const comp = env.components.find(c => `${c.owner}/${c.repo}` === ref)
+    if (!comp) throw new Error(`env-builder: environment ${envId} has no component ${ref}`)
+    if (comp.sessionId) {
+      throw new Error(`env-builder: environment ${envId} component ${ref} already bound to ${comp.sessionId}`)
+    }
+    for (const c of env.components) {
+      if (c.sessionId === sessionId) {
+        throw new Error(`env-builder: session ${sessionId} already bound to ${c.owner}/${c.repo}`)
+      }
+    }
+    if (!env.sessionIds.includes(sessionId)) {
+      env.sessionIds.push(sessionId)
+    }
+    comp.sessionId = sessionId
     this.save(manifest)
     return comp
   }
