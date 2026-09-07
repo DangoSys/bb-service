@@ -180,7 +180,12 @@ export default class EnvBuilder extends Service {
     if (method === 'GET' && path === `${base}/selected`) {
       const env = this.store.selected()
       const repo = this.store.selectedRepo()
-      write(res, 200, 'application/json; charset=utf-8', JSON.stringify(env ? { id: env.id, repo, running: env.running } : null))
+      write(
+        res,
+        200,
+        'application/json; charset=utf-8',
+        JSON.stringify(env ? { id: env.id, repo, running: env.running } : null),
+      )
       return
     }
 
