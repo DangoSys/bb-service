@@ -59,6 +59,7 @@ describe('EnvStore', () => {
       repo: 'buckyball',
       url: 'https://github.com/DangoSys/buckyball.git',
       dir: 'buckyball',
+      status: 'ready',
     })
     writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(man, null, 2)}\n`)
     expect(store.selectRepo('DangoSys/buckyball')).toBe('DangoSys/buckyball')
@@ -98,6 +99,7 @@ describe('EnvStore', () => {
       repo: 'seeded',
       url: bare,
       dir: 'seeded',
+      status: 'ready',
     })
     writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(man, null, 2)}\n`)
 
@@ -132,5 +134,43 @@ describe('EnvStore', () => {
     delete (man.environments[0] as { running?: boolean }).running
     writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(man, null, 2)}\n`)
     expect(() => store.load()).toThrow(/missing boolean running/)
+  })
+
+  it('setComponentStatus only accepts ready|modified|installing', () => {
+    const env = store.create()
+    const man = store.load()
+    const rec = man.environments.find(e => e.id === env.id)!
+    rec.components.push({
+      owner: 'DangoSys',
+      repo: 'buckyball',
+      url: 'https://github.com/DangoSys/buckyball.git',
+      dir: 'buckyball',
+      status: 'ready',
+    })
+    writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(man, null, 2)}\n`)
+    expect(store.setComponentStatus(env.id, 'DangoSys/buckyball', 'modified').status).toBe('modified')
+    expect(() => store.setComponentStatus(env.id, 'DangoSys/buckyball', 'weird')).toThrow(/invalid component status/)
+  })
+
+  it('removeComponent drops dir and clears selectedRepoRef', () => {
+    const env = store.create()
+    store.select(env.id)
+    const man = store.load()
+    const rec = man.environments.find(e => e.id === env.id)!
+    const dir = join(env.path, 'buckyball')
+    mkdirSync(dir, { recursive: true })
+    rec.components.push({
+      owner: 'DangoSys',
+      repo: 'buckyball',
+      url: 'https://github.com/DangoSys/buckyball.git',
+      dir: 'buckyball',
+      status: 'ready',
+    })
+    man.selectedRepoRef = 'DangoSys/buckyball'
+    writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(man, null, 2)}\n`)
+    store.removeComponent(env.id, 'DangoSys/buckyball')
+    expect(store.get(env.id).components).toHaveLength(0)
+    expect(existsSync(dir)).toBe(false)
+    expect(store.load().selectedRepoRef).toBeUndefined()
   })
 })
