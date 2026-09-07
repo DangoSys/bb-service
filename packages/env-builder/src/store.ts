@@ -274,6 +274,11 @@ export class EnvStore {
     const manifest = this.load()
     const env = manifest.environments.find(e => e.id === envId)
     if (!env) throw new Error(`env-builder: unknown environment ${envId}`)
+    for (const c of env.components) {
+      if (c.sessionId === sessionId) {
+        throw new Error(`env-builder: session ${sessionId} bound to ${c.owner}/${c.repo}; removeComponent instead`)
+      }
+    }
     const idx = env.sessionIds.indexOf(sessionId)
     if (idx < 0) throw new Error(`env-builder: environment ${envId} has no session ${sessionId}`)
     env.sessionIds.splice(idx, 1)
