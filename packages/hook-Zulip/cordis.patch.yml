@@ -1,0 +1,3 @@
+- insert:
+    - id: hook-zulip
+      name: '@dangosys/dsh-hook-zulip'
