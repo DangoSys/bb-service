@@ -18,43 +18,50 @@ window.__ModuleLoader__.load({
     const STYLE_ID = 'dsh-env-sidebar-style'
     const STATUSES = new Set(['ready', 'modified', 'installing'])
     const CSS = `
-.dsh-env-root{display:flex;flex-direction:column;gap:10px;padding:10px;min-height:0;height:100%;box-sizing:border-box;font:13px system-ui;color:var(--dsw-alias-label-primary,#111827)}
-.dsh-env-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}
-.dsh-env-title{font-weight:650;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary,#9ca3af)}
-.dsh-env-actions{display:flex;align-items:center;gap:2px}
-.dsh-env-icon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:8px;padding:0;background:transparent;color:var(--dsw-alias-label-secondary,#687384);cursor:pointer}
-.dsh-env-icon:hover{background:var(--dsw-alias-interactive-bg-hover,#eef1f4)}
+.dsh-env-root{--dsh-env-panel:var(--dsw-alias-bg-secondary,#f3f5f8);--dsh-env-surface:var(--dsw-alias-bg-primary,#fff);--dsh-env-surface-muted:var(--dsw-alias-bg-tertiary,#f8fafc);--dsh-env-border:var(--dsw-alias-border-l3,#dfe4eb);--dsh-env-text:var(--dsw-alias-label-primary,#1f2937);--dsh-env-muted:var(--dsw-alias-label-tertiary,#8993a3);display:flex;flex-direction:column;gap:10px;padding:10px;min-height:0;height:100%;box-sizing:border-box;background:var(--dsh-env-panel);font:13px system-ui;color:var(--dsh-env-text)}
+@media (prefers-color-scheme:dark){.dsh-env-root{--dsh-env-panel:var(--dsw-alias-bg-secondary,#171b23);--dsh-env-surface:var(--dsw-alias-bg-primary,#1c212b);--dsh-env-surface-muted:var(--dsw-alias-bg-tertiary,#202733);--dsh-env-border:var(--dsw-alias-border-l3,#303846);--dsh-env-text:var(--dsw-alias-label-primary,#e5e7eb);--dsh-env-muted:var(--dsw-alias-label-tertiary,#8d98aa)}}
+.dsh-env-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
+.dsh-env-title{font-weight:650;font-size:15px;letter-spacing:-.01em;color:var(--dsh-env-text)}
+.dsh-env-actions{display:flex;align-items:center;gap:5px}
+.dsh-env-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid var(--dsh-env-border);border-radius:9px;padding:0;background:var(--dsh-env-surface);color:var(--dsw-alias-label-secondary,#687384);cursor:pointer}
+.dsh-env-icon:hover{background:var(--dsh-env-surface-muted);border-color:#b8c3d1}
+.dsh-env-icon:focus-visible,.dsh-env-session:focus-visible,.dsh-env-name:focus-visible,.dsh-env-tag:focus-visible{outline:2px solid #3b82f6;outline-offset:1px}
 .dsh-env-icon:disabled{opacity:.4;cursor:default}
 .dsh-env-icon.danger{color:#b42318;background:#fee2e2}
-.dsh-env-list{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto}
-.dsh-env-card{position:relative;display:flex;flex-direction:column;gap:8px;border:1px solid var(--dsw-alias-border-l3,#e5e7eb);border-radius:12px;padding:10px;background:var(--dsw-alias-bg-primary,#fff)}
-.dsh-env-card.on{border-color:#d6d3d1;background:#f5f5f4;border-left:3px solid #2563eb}
-.dsh-env-card-top{display:flex;align-items:center;gap:8px;min-width:0}
-.dsh-env-name{border:0;background:transparent;padding:0;font:inherit;font-weight:600;cursor:pointer;color:inherit;text-align:left}
-.dsh-env-live{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 10px 0 8px;border-radius:999px;background:#0b0d10;color:#f3f4f6;font-size:11px;font-weight:500}
-.dsh-env-live-dot{width:6px;height:6px;border-radius:50%;background:#22c55e}
+.dsh-env-delete-badge{position:absolute;top:-4px;right:-4px;width:7px;height:7px;border:2px solid var(--dsh-env-surface);border-radius:50%;background:#ef4444;content:""}
+.dsh-env-list{display:flex;flex:1;flex-direction:column;gap:8px;min-height:0;overflow:auto}
+.dsh-env-card{position:relative;display:flex;flex-direction:column;gap:8px;border:1px solid var(--dsh-env-border);border-radius:14px;padding:10px;background:var(--dsh-env-surface);box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.dsh-env-card.on{border-color:#6ea8ff;background:color-mix(in srgb,#3b82f6 6%,var(--dsh-env-surface));box-shadow:0 0 0 1px #3b82f6,0 2px 6px rgba(59,130,246,.12)}
+.dsh-env-card-top{display:flex;align-items:center;gap:7px;min-width:0;min-height:28px}
+.dsh-env-pin{width:9px;height:9px;flex:0 0 auto;border:2px solid #3b82f6;border-radius:50%;background:#93c5fd;box-sizing:border-box}
+.dsh-env-name{border:0;background:transparent;padding:0;font:inherit;font-size:15px;font-weight:550;cursor:pointer;color:inherit;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsh-env-live{display:inline-flex;align-items:center;gap:5px;height:18px;margin-left:5px;padding:0 8px;border-radius:999px;background:#10b981;color:#062c22;font-size:9px;letter-spacing:.04em;font-weight:750}
+.dsh-env-live-dot{width:5px;height:5px;border-radius:50%;background:#d1fae5}
 .dsh-env-tags{display:flex;flex-wrap:wrap;gap:6px}
-.dsh-env-tag{position:relative;display:inline-flex;align-items:center;gap:6px;border:1px solid;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:500;cursor:pointer;background:transparent}
-.dsh-env-tag.ready{color:#166534;border-color:#86efac;background:#dcfce7}
-.dsh-env-tag.modified{color:#9a3412;border-color:#fdba74;background:#ffedd5}
-.dsh-env-tag.installing{color:#4b5563;border-color:#d1d5db;background:#f3f4f6}
-.dsh-env-tag.on{outline:2px solid var(--dsw-alias-state-business-primary,#3b82f6);outline-offset:1px}
-.dsh-env-tag-diamond{font-size:10px;line-height:1}
-.dsh-env-x{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border:2px solid #fff;border-radius:50%;padding:0;background:#ef4444;color:#fff;font-size:10px;line-height:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;z-index:1}
-.dsh-env-card.on{border-color:#d6d3d1;background:#f5f5f4;border-left:3px solid #2563eb}
-.dsh-env-title{font-weight:650;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary,#9ca3af)}
+.dsh-env-tag{position:relative;display:inline-flex;align-items:center;gap:5px;border:1px solid transparent;border-radius:6px;padding:3px 8px 3px 9px;font-size:11px;font-weight:500;cursor:pointer;background:var(--dsh-env-surface-muted);color:var(--dsh-env-text);white-space:nowrap}
+.dsh-env-tag::before{width:3px;align-self:stretch;border-radius:2px;background:var(--dsh-env-tag-color);content:""}
+.dsh-env-tag.ready{--dsh-env-tag-color:#10b981}
+.dsh-env-tag.modified{--dsh-env-tag-color:#f59e0b}
+.dsh-env-tag.installing{--dsh-env-tag-color:#94a3b8}
+.dsh-env-tag.on{border-color:#3b82f6;box-shadow:inset 0 0 0 1px rgba(59,130,246,.18);background:color-mix(in srgb,#3b82f6 10%,var(--dsh-env-surface-muted))}
+.dsh-env-tag-diamond{display:none}
+.dsh-env-x{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border:2px solid var(--dsh-env-surface);border-radius:50%;padding:0;background:#ef4444;color:#fff;font-size:10px;line-height:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;z-index:1}
 .dsh-env-sessions{display:flex;flex-direction:column;gap:6px;margin-top:4px}
-.dsh-env-sessions-label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary,#9ca3af)}
-.dsh-env-session-tree{display:flex;flex-direction:column;gap:4px;padding-left:2px}
-.dsh-env-session{display:flex;align-items:center;gap:8px;border:1px solid var(--dsw-alias-border-l3,#e5e7eb);border-radius:8px;padding:6px 8px;background:var(--dsw-alias-bg-primary,#fff);font-size:12px;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit}
-.dsh-env-session:hover{background:#f8fafc}
-.dsh-env-session.on{background:#eff6ff;border-color:#bfdbfe}
-.dsh-env-mark{width:8px;height:8px;border-radius:2px;flex:0 0 auto}
-.dsh-env-mark.session{background:#2b6cb0}
-.dsh-env-mark.subagent{background:#7c3aed}
-.dsh-env-session-kids{display:flex;flex-direction:column;gap:4px;margin-left:14px;padding-left:10px;border-left:1px solid var(--dsw-alias-border-l3,#e5e7eb)}
+.dsh-env-sessions-head{display:flex;align-items:center;justify-content:space-between;padding:0 4px}
+.dsh-env-sessions-label,.dsh-env-sessions-activity{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dsh-env-muted)}
+.dsh-env-sessions-activity{letter-spacing:.02em;text-transform:none}
+.dsh-env-session-tree{display:flex;flex-direction:column;gap:2px;border:1px solid var(--dsh-env-border);border-radius:10px;padding:4px;background:var(--dsh-env-surface-muted)}
+.dsh-env-session{display:flex;align-items:center;gap:8px;min-height:30px;border:1px solid transparent;border-radius:7px;padding:4px 8px;background:transparent;font-size:12px;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.dsh-env-session:hover{background:color-mix(in srgb,#3b82f6 6%,var(--dsh-env-surface))}
+.dsh-env-session.on{background:color-mix(in srgb,#3b82f6 10%,var(--dsh-env-surface));border-color:#9ec5ff}
+.dsh-env-mark{width:8px;height:8px;border:0;border-radius:50%;flex:0 0 auto;background:#3b82f6}
+.dsh-env-mark.subagent{background:#8b5cf6}
+.dsh-env-mark.ghost{border:1px solid #8b5cf6;background:transparent}
+.dsh-env-session-activity{margin-left:auto;color:var(--dsh-env-muted);font-size:11px;white-space:nowrap}
+.dsh-env-session-kids{display:flex;flex-direction:column;gap:2px;margin-left:14px;padding-left:9px;border-left:1px solid var(--dsh-env-border)}
 .dsh-env-err{color:#b42318;white-space:pre-wrap;font-size:12px}
 `
+
     async function api(method, path, body) {
       const res = await fetch(`${API}${path}`, {
         method,
@@ -124,7 +131,14 @@ window.__ModuleLoader__.load({
         return {
           id,
           title: sessionTitle(s),
-          mark: s.origin === 'subagent' ? 'subagent' : 'session',
+          mark:
+            s.origin === 'subagent' &&
+            ['idle', 'empty', 'wait', 'waiting'].includes(String(s.activity ?? s.status ?? s.state ?? '').toLowerCase())
+              ? 'ghost'
+              : s.origin === 'subagent'
+                ? 'subagent'
+                : 'session',
+          activity: typeof s.activity === 'string' && s.activity ? s.activity : '',
           on: listState.current === id,
           children: children.get(id).map(node),
         }
@@ -185,7 +199,7 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { className: 'dsh-env-header' },
-          h('span', { className: 'dsh-env-title' }, 'ENVIRONMENT'),
+          h('span', { className: 'dsh-env-title' }, 'Environments'),
           h(
             'div',
             { className: 'dsh-env-actions' },
@@ -219,6 +233,18 @@ window.__ModuleLoader__.load({
                     h(IconProjectAddOutline16),
                   ),
                 ),
+            !deleteMode &&
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dsh-env-icon',
+                  'aria-label': 'Enter delete mode',
+                  disabled: busy,
+                  onClick: () => setDeleteMode(true),
+                },
+                h(IconTrashOutline16),
+              ),
           ),
         ),
         err && h('div', { className: 'dsh-env-err' }, err),
@@ -233,6 +259,7 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { className: 'dsh-env-card-top' },
+                h('span', { className: 'dsh-env-pin', 'aria-hidden': true }),
                 h(
                   'button',
                   {
@@ -324,6 +351,7 @@ window.__ModuleLoader__.load({
                               onClick: () => setDeleteMode(true),
                             },
                             h(IconTrashOutline16),
+                            h('span', { className: 'dsh-env-delete-badge', 'aria-hidden': true }),
                           ),
                         ),
                         on &&
@@ -404,6 +432,7 @@ window.__ModuleLoader__.load({
                         },
                         h('span', { className: `dsh-env-mark ${node.mark}` }),
                         node.title,
+                        node.activity && h('span', { className: 'dsh-env-session-activity' }, node.activity),
                       ),
                       node.children.length > 0 &&
                         h('div', { className: 'dsh-env-session-kids' }, node.children.map(renderNode)),
@@ -412,7 +441,12 @@ window.__ModuleLoader__.load({
                   return h(
                     'div',
                     { className: 'dsh-env-sessions' },
-                    h('div', { className: 'dsh-env-sessions-label' }, 'SESSIONS'),
+                    h(
+                      'div',
+                      { className: 'dsh-env-sessions-head' },
+                      h('div', { className: 'dsh-env-sessions-label' }, 'SESSIONS'),
+                      h('div', { className: 'dsh-env-sessions-activity' }, 'activity'),
+                    ),
                     h('div', { className: 'dsh-env-session-tree' }, tree.map(renderNode)),
                   )
                 })(),
