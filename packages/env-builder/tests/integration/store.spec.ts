@@ -213,7 +213,6 @@ describe('EnvStore', () => {
     expect(store.get(env.id).components).toHaveLength(0)
   })
 
-
   it('detachSession throws when session is bound to a component', () => {
     const env = store.create()
     const man = store.load()
