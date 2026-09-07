@@ -205,7 +205,6 @@ export class EnvStore {
     return comp
   }
 
-
   attachSession(envId: string, sessionId: string): EnvRecord {
     if (typeof sessionId !== 'string' || !sessionId) throw new Error('env-builder: missing session id')
     const manifest = this.load()
