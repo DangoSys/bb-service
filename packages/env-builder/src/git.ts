@@ -1,14 +1,24 @@
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-export function cloneRepo(url: string, dir: string): void {
+export function cloneRepo(url: string, dir: string): Promise<void> {
   if (existsSync(dir)) throw new Error(`env-builder: path exists ${dir}`)
-  const r = spawnSync('git', ['clone', url, dir], { stdio: 'inherit' })
-  if (r.status !== 0) {
-    if (existsSync(dir)) rmSync(dir, { recursive: true, force: true })
-    throw new Error(`env-builder: git clone failed for ${url}`)
-  }
+  return new Promise((resolve, reject) => {
+    const child = spawn('git', ['clone', url, dir], { stdio: 'inherit' })
+    child.on('error', err => {
+      if (existsSync(dir)) rmSync(dir, { recursive: true, force: true })
+      reject(err)
+    })
+    child.on('exit', code => {
+      if (code !== 0) {
+        if (existsSync(dir)) rmSync(dir, { recursive: true, force: true })
+        reject(new Error(`env-builder: git clone failed for ${url}`))
+        return
+      }
+      resolve()
+    })
+  })
 }
 
 export function resetRepo(dir: string): void {
