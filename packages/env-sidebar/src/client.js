@@ -43,16 +43,6 @@ window.__ModuleLoader__.load({
 .dsh-env-x{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border:2px solid #fff;border-radius:50%;padding:0;background:#ef4444;color:#fff;font-size:10px;line-height:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;z-index:1}
 .dsh-env-card.on{border-color:#d6d3d1;background:#f5f5f4;border-left:3px solid #2563eb}
 .dsh-env-title{font-weight:650;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary,#9ca3af)}
-.dsh-env-sessions{display:flex;flex-direction:column;gap:6px;margin-top:4px}
-.dsh-env-sessions-label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary,#9ca3af)}
-.dsh-env-session-tree{display:flex;flex-direction:column;gap:4px;padding-left:2px}
-.dsh-env-session{display:flex;align-items:center;gap:8px;border:1px solid var(--dsw-alias-border-l3,#e5e7eb);border-radius:8px;padding:6px 8px;background:var(--dsw-alias-bg-primary,#fff);font-size:12px}
-.dsh-env-session.on{background:#eff6ff;border-color:#bfdbfe}
-.dsh-env-session-kids{display:flex;flex-direction:column;gap:4px;margin-left:14px;padding-left:10px;border-left:1px solid var(--dsw-alias-border-l3,#e5e7eb)}
-.dsh-env-mark{width:8px;height:8px;border-radius:2px;flex:0 0 auto}
-.dsh-env-mark.chat{background:#2563eb}
-.dsh-env-mark.agent{background:#7c3aed}
-.dsh-env-mark.pr{background:#0f766e}
 .dsh-env-err{color:#b42318;white-space:pre-wrap;font-size:12px}
 `
     async function api(method, path, body) {
@@ -92,26 +82,6 @@ window.__ModuleLoader__.load({
       const [err, setErr] = useState('')
       const [busy, setBusy] = useState(false)
       const [deleteMode, setDeleteMode] = useState(false)
-      // placeholder until env↔session mapping exists — do not read Workspaces
-      const [sessions] = useState([
-        {
-          id: 'greeting',
-          kind: 'chat',
-          title: 'Greeting session',
-          on: true,
-          children: [
-            { id: 'singular', kind: 'agent', title: 'Singular · idle' },
-            { id: 'github-bot', kind: 'agent', title: 'github-bot · waiting' },
-          ],
-        },
-        {
-          id: 'deploy',
-          kind: 'chat',
-          title: 'deploy thread',
-          children: [{ id: 'pr24', kind: 'pr', title: 'PR #24 review' }],
-        },
-      ])
-
       async function reload() {
         const [list, selected] = await Promise.all([api('GET', '/environments'), api('GET', '/selected')])
         if (!Array.isArray(list)) throw new Error('env-sidebar: environments is not an array')
@@ -345,42 +315,6 @@ window.__ModuleLoader__.load({
                   )
                 }),
               ),
-              on &&
-                h(
-                  'div',
-                  { className: 'dsh-env-sessions' },
-                  h('div', { className: 'dsh-env-sessions-label' }, 'SESSIONS'),
-                  h(
-                    'div',
-                    { className: 'dsh-env-session-tree' },
-                    sessions.map(node =>
-                      h(
-                        'div',
-                        { key: node.id },
-                        h(
-                          'div',
-                          { className: `dsh-env-session${node.on ? ' on' : ''}` },
-                          h('span', { className: `dsh-env-mark ${node.kind}` }),
-                          node.title,
-                        ),
-                        node.children &&
-                          node.children.length > 0 &&
-                          h(
-                            'div',
-                            { className: 'dsh-env-session-kids' },
-                            node.children.map(ch =>
-                              h(
-                                'div',
-                                { key: ch.id, className: 'dsh-env-session' },
-                                h('span', { className: `dsh-env-mark ${ch.kind}` }),
-                                ch.title,
-                              ),
-                            ),
-                          ),
-                      ),
-                    ),
-                  ),
-                ),
             )
           }),
         ),
