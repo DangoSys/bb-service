@@ -16,3 +16,4 @@ repos:
         entry: pnpm exec prettier --write
         language: system
         files: \.(js|ts|json|ya?ml|md)$
+        exclude: (^|/)pnpm-lock\.yaml$

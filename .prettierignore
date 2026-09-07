@@ -1,7 +1,0 @@
-node_modules/
-lib/
-coverage/
-.vitest/
-test-results/
-thirdparty/
-**/pnpm-lock.yaml

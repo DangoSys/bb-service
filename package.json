@@ -11,6 +11,13 @@
     "test:integration": "vitest run --project integration",
     "test:all": "vitest run"
   },
+  "prettier": {
+    "singleQuote": true,
+    "semi": false,
+    "trailingComma": "all",
+    "arrowParens": "avoid",
+    "printWidth": 120
+  },
   "devDependencies": {
     "prettier": "^3.9.6",
     "vitest": "^4.1.8"
