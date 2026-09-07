@@ -107,6 +107,19 @@ export default class EnvBuilder extends Service {
 
     ctx.tools.register(
       defineTool({
+        name: 'env_set_running',
+        description: 'Set whether an environment is running (Live indicator).',
+        parameters: {
+          env: { type: 'string', required: true, description: 'Environment id' },
+          running: { type: 'boolean', required: true, description: 'true if running' },
+        },
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async args => JSON.stringify(this.store.setRunning(args.env, args.running)),
+      }),
+    )
+
+    ctx.tools.register(
+      defineTool({
         name: 'env_reset',
         description: 'git reset --hard && git clean -fd for every component in the environment.',
         parameters: {
@@ -167,7 +180,7 @@ export default class EnvBuilder extends Service {
     if (method === 'GET' && path === `${base}/selected`) {
       const env = this.store.selected()
       const repo = this.store.selectedRepo()
-      write(res, 200, 'application/json; charset=utf-8', JSON.stringify(env ? { id: env.id, repo } : null))
+      write(res, 200, 'application/json; charset=utf-8', JSON.stringify(env ? { id: env.id, repo, running: env.running } : null))
       return
     }
 
@@ -188,7 +201,7 @@ export default class EnvBuilder extends Service {
       return
     }
 
-    const m = path.match(new RegExp(`^${base}/environments/([^/]+)(?:/(components|reset|select))?$`))
+    const m = path.match(new RegExp(`^${base}/environments/([^/]+)(?:/(components|reset|select|running))?$`))
     if (!m) throw new HttpError(`env-builder: bad path ${path}`, 404)
     const id = decodeURIComponent(m[1])
     const action = m[2]
@@ -207,6 +220,18 @@ export default class EnvBuilder extends Service {
     if (method === 'POST' && action === 'reset') {
       this.store.reset(id)
       write(res, 200, 'text/plain; charset=utf-8', `reset ${id}`)
+      return
+    }
+
+    if (method === 'POST' && action === 'running') {
+      let body: { running?: unknown }
+      try {
+        body = JSON.parse(await readBody(req)) as { running?: unknown }
+      } catch {
+        throw new HttpError('env-builder: invalid json body', 400)
+      }
+      if (typeof body.running !== 'boolean') throw new HttpError('env-builder: running must be boolean', 400)
+      write(res, 200, 'application/json; charset=utf-8', JSON.stringify(this.store.setRunning(id, body.running)))
       return
     }
 
