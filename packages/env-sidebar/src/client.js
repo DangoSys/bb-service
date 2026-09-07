@@ -267,11 +267,15 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'dsh-env-repos' },
-            h('button', {
-              type: 'button',
-              disabled: busy || !selRepo,
-              onClick: () => void run(() => addWatchlist(selRepo)),
-            }, 'Add selected to watchlist'),
+            h(
+              'button',
+              {
+                type: 'button',
+                disabled: busy || !selRepo,
+                onClick: () => void run(() => addWatchlist(selRepo)),
+              },
+              'Add selected to watchlist',
+            ),
             current.components.length
               ? current.components.map(c => {
                   const ref = `${c.owner}/${c.repo}`
