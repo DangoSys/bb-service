@@ -28,7 +28,6 @@ window.__ModuleLoader__.load({
 .dsh-env-icon:focus-visible,.dsh-env-session:focus-visible,.dsh-env-name:focus-visible,.dsh-env-tag:focus-visible{outline:2px solid #3b82f6;outline-offset:1px}
 .dsh-env-icon:disabled{opacity:.4;cursor:default}
 .dsh-env-icon.danger{color:#b42318;background:#fee2e2}
-.dsh-env-delete-badge{position:absolute;top:-4px;right:-4px;width:7px;height:7px;border:2px solid var(--dsh-env-surface);border-radius:50%;background:#ef4444;content:""}
 .dsh-env-list{display:flex;flex:1;flex-direction:column;gap:8px;min-height:0;overflow:auto}
 .dsh-env-card{position:relative;display:flex;flex-direction:column;gap:8px;border:1px solid var(--dsh-env-border);border-radius:14px;padding:10px;background:var(--dsh-env-surface);box-shadow:0 1px 2px rgba(15,23,42,.04)}
 .dsh-env-card.on{border-color:#6ea8ff;background:color-mix(in srgb,#3b82f6 6%,var(--dsh-env-surface));box-shadow:0 0 0 1px #3b82f6,0 2px 6px rgba(59,130,246,.12)}
@@ -128,17 +127,17 @@ window.__ModuleLoader__.load({
       }
       function node(id) {
         const s = byId[id]
+        const activity = typeof s.activity === 'string' ? s.activity : ''
         return {
           id,
           title: sessionTitle(s),
           mark:
-            s.origin === 'subagent' &&
-            ['idle', 'empty', 'wait', 'waiting'].includes(String(s.activity ?? s.status ?? s.state ?? '').toLowerCase())
+            s.origin === 'subagent' && ['idle', 'empty', 'wait', 'waiting'].includes(activity.toLowerCase())
               ? 'ghost'
               : s.origin === 'subagent'
                 ? 'subagent'
                 : 'session',
-          activity: typeof s.activity === 'string' && s.activity ? s.activity : '',
+          activity,
           on: listState.current === id,
           children: children.get(id).map(node),
         }
@@ -259,7 +258,7 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { className: 'dsh-env-card-top' },
-                h('span', { className: 'dsh-env-pin', 'aria-hidden': true }),
+                on && h('span', { className: 'dsh-env-pin', 'aria-hidden': true }),
                 h(
                   'button',
                   {
@@ -336,22 +335,6 @@ window.__ModuleLoader__.load({
                                 void run(() => api('POST', `/environments/${encodeURIComponent(e.id)}/reset`)),
                             },
                             h(IconRefreshOutline16),
-                          ),
-                        ),
-                        h(
-                          Tooltip,
-                          { key: 'del', label: 'Delete mode', side: 'bottom', delayMs: 500 },
-                          h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'dsh-env-icon',
-                              'aria-label': `Enter delete mode for ${e.id}`,
-                              disabled: busy,
-                              onClick: () => setDeleteMode(true),
-                            },
-                            h(IconTrashOutline16),
-                            h('span', { className: 'dsh-env-delete-badge', 'aria-hidden': true }),
                           ),
                         ),
                         on &&
