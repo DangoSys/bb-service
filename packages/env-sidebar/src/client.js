@@ -37,6 +37,9 @@ window.__ModuleLoader__.load({
 .dsh-env-item:hover .dsh-env-item-actions,.dsh-env-item.on .dsh-env-item-actions,.dsh-env-item:focus-within .dsh-env-item-actions{opacity:1}
 .dsh-env-list.compact .dsh-env-meta{display:none}
 .dsh-env-meta{color:var(--dsw-alias-label-tertiary,#687384);font-size:11px}
+.dsh-env-repos{display:flex;flex-direction:column;gap:2px}
+.dsh-env-repo{text-align:left;border:1px solid transparent;border-radius:6px;padding:4px 6px;background:transparent;cursor:pointer;font:inherit;color:inherit}
+.dsh-env-repo.on{border-color:var(--dsw-alias-state-business-primary,#3b82f6);background:var(--dsw-alias-interactive-bg-hover,#eef1f4)}
 .dsh-env-err{color:#b42318;white-space:pre-wrap;font-size:12px}
 `
     async function api(method, path, body) {
@@ -57,15 +60,18 @@ window.__ModuleLoader__.load({
     function EnvironmentsBrowser({ wide }) {
       const [envs, setEnvs] = useState([])
       const [sel, setSel] = useState(null)
+      const [selRepo, setSelRepo] = useState(null)
       const [err, setErr] = useState('')
       const [busy, setBusy] = useState(false)
       const [searchOpen, setSearchOpen] = useState(false)
       const [query, setQuery] = useState('')
       const [compact, setCompact] = useState(false)
       async function reload() {
-        const list = await api('GET', '/environments')
+        const [list, selected] = await Promise.all([api('GET', '/environments'), api('GET', '/selected')])
         setEnvs(list)
-        if (sel && !list.some(e => e.id === sel)) setSel(null)
+        if (selected?.id) setSel(selected.id)
+        else if (sel && !list.some(e => e.id === sel)) setSel(null)
+        setSelRepo(selected?.repo ?? null)
       }
       useEffect(() => {
         reload().catch(e => setErr(String(e.message || e)))
@@ -182,7 +188,11 @@ window.__ModuleLoader__.load({
               { key: e.id, className: `dsh-env-item${sel === e.id ? ' on' : ''}` },
               h(
                 'button',
-                { type: 'button', className: 'dsh-env-select', onClick: () => setSel(e.id) },
+                {
+                  type: 'button',
+                  className: 'dsh-env-select',
+                  onClick: () => void run(() => api('POST', `/environments/${encodeURIComponent(e.id)}/select`)),
+                },
                 e.id,
                 h('div', { className: 'dsh-env-meta' }, `${e.components.length} components`),
               ),
@@ -245,35 +255,35 @@ window.__ModuleLoader__.load({
         current &&
           h(
             'div',
-            { className: 'dsh-env-meta' },
-            current.components.map(c => `${c.owner}/${c.repo}`).join('\n') || 'No components',
+            { className: 'dsh-env-repos' },
+            current.components.length
+              ? current.components.map(c => {
+                  const ref = `${c.owner}/${c.repo}`
+                  return h(
+                    'button',
+                    {
+                      key: ref,
+                      type: 'button',
+                      className: `dsh-env-repo${selRepo === ref ? ' on' : ''}`,
+                      onClick: () => void run(() => api('POST', '/selected-repo', { repo: ref })),
+                    },
+                    ref,
+                  )
+                })
+              : h('div', { className: 'dsh-env-meta' }, 'No components'),
           ),
       )
     }
 
     function apply(ctx) {
-      let stop = null
-      const mount = () => {
-        if (stop) return
-        stop = ctx.slots.register({ name: 'sidebar.workspaces', priority: -10 }, EnvironmentsBrowser)
-      }
-      const unmount = () => {
-        stop?.()
-        stop = null
-      }
       ctx.effect(() => {
         const style = document.createElement('style')
         style.id = STYLE_ID
         style.textContent = CSS
         document.head.appendChild(style)
-        const onOpen = () => mount()
-        const onClose = () => unmount()
-        document.addEventListener('canvas:open', onOpen)
-        document.addEventListener('canvas:close', onClose)
+        const stop = ctx.slots.register({ name: 'sidebar.workspaces', priority: -10 }, EnvironmentsBrowser)
         return () => {
-          document.removeEventListener('canvas:open', onOpen)
-          document.removeEventListener('canvas:close', onClose)
-          unmount()
+          stop()
           style.remove()
         }
       }, 'env-sidebar')
