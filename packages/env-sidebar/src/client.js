@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
       IconCloseFill14,
       Tooltip,
     } = require('@deepseek-ai/dsh-client-ui-primitives')
-    const { useEffect, useState } = React
+    const { useEffect, useState, useSyncExternalStore } = React
     const h = React.createElement
     const API = '/integrations/env-builder'
     const ROLE_REPOS = '/integrations/role/repos'
@@ -43,6 +43,16 @@ window.__ModuleLoader__.load({
 .dsh-env-x{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border:2px solid #fff;border-radius:50%;padding:0;background:#ef4444;color:#fff;font-size:10px;line-height:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;z-index:1}
 .dsh-env-card.on{border-color:#d6d3d1;background:#f5f5f4;border-left:3px solid #2563eb}
 .dsh-env-title{font-weight:650;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary,#9ca3af)}
+.dsh-env-sessions{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.dsh-env-sessions-label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary,#9ca3af)}
+.dsh-env-session-tree{display:flex;flex-direction:column;gap:4px;padding-left:2px}
+.dsh-env-session{display:flex;align-items:center;gap:8px;border:1px solid var(--dsw-alias-border-l3,#e5e7eb);border-radius:8px;padding:6px 8px;background:var(--dsw-alias-bg-primary,#fff);font-size:12px;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.dsh-env-session:hover{background:#f8fafc}
+.dsh-env-session.on{background:#eff6ff;border-color:#bfdbfe}
+.dsh-env-mark{width:8px;height:8px;border-radius:2px;flex:0 0 auto}
+.dsh-env-mark.session{background:#2563eb}
+.dsh-env-mark.subagent{background:#7c3aed}
+.dsh-env-session-kids{display:flex;flex-direction:column;gap:4px;margin-left:14px;padding-left:10px;border-left:1px solid var(--dsw-alias-border-l3,#e5e7eb)}
 .dsh-env-err{color:#b42318;white-space:pre-wrap;font-size:12px}
 `
     async function api(method, path, body) {
@@ -73,15 +83,67 @@ window.__ModuleLoader__.load({
       for (const c of env.components) {
         if (!STATUSES.has(c.status)) throw new Error(`env-sidebar: invalid component status ${c.status}`)
       }
+      if (!Array.isArray(env.sessionIds)) throw new Error(`env-sidebar: env ${env.id} missing sessionIds`)
+      for (const sid of env.sessionIds) {
+        if (typeof sid !== 'string' || !sid) throw new Error(`env-sidebar: env ${env.id} invalid sessionId`)
+      }
     }
 
-    function EnvironmentsBrowser({ wide }) {
+
+    function sessionTitle(s) {
+      const title = s.displayTitle || s.title
+      if (typeof title !== 'string' || !title) throw new Error(`env-sidebar: session ${s.id} missing title`)
+      return title
+    }
+
+    function buildSessionTree(sessionIds, listState) {
+      if (!listState || typeof listState !== 'object') throw new Error('env-sidebar: sessions.list snapshot missing')
+      const byId = listState.byId
+      if (!byId || typeof byId !== 'object') throw new Error('env-sidebar: sessions.list missing byId')
+      const set = new Set(sessionIds)
+      const children = new Map()
+      for (const id of sessionIds) children.set(id, [])
+      const roots = []
+      for (const id of sessionIds) {
+        const s = byId[id]
+        if (!s) throw new Error(`env-sidebar: session ${id} not in sessions.list`)
+        const parentId = s.parentId
+        if (parentId == null) {
+          roots.push(id)
+          continue
+        }
+        if (!set.has(parentId)) {
+          throw new Error(`env-sidebar: session ${id} parent ${parentId} not in env.sessionIds`)
+        }
+        if (!byId[parentId]) {
+          throw new Error(`env-sidebar: session parent ${parentId} not in sessions.list`)
+        }
+        children.get(parentId).push(id)
+      }
+      function node(id) {
+        const s = byId[id]
+        return {
+          id,
+          title: sessionTitle(s),
+          mark: s.origin === 'subagent' ? 'subagent' : 'session',
+          on: listState.current === id,
+          children: children.get(id).map(node),
+        }
+      }
+      return roots.map(node)
+    }
+
+    function EnvironmentsBrowser({ wide, openSession, sessionsList }) {
       const [envs, setEnvs] = useState([])
       const [sel, setSel] = useState(null)
       const [selRepo, setSelRepo] = useState(null)
       const [err, setErr] = useState('')
       const [busy, setBusy] = useState(false)
       const [deleteMode, setDeleteMode] = useState(false)
+      const listState = useSyncExternalStore(
+        cb => sessionsList.subscribe(cb),
+        () => sessionsList.getSnapshot(),
+      )
       async function reload() {
         const [list, selected] = await Promise.all([api('GET', '/environments'), api('GET', '/selected')])
         if (!Array.isArray(list)) throw new Error('env-sidebar: environments is not an array')
@@ -315,6 +377,43 @@ window.__ModuleLoader__.load({
                   )
                 }),
               ),
+              on &&
+                (() => {
+                  let tree
+                  try {
+                    tree = buildSessionTree(e.sessionIds, listState)
+                  } catch (ex) {
+                    return h('div', { className: 'dsh-env-err' }, String(ex.message || ex))
+                  }
+                  function renderNode(node) {
+                    return h(
+                      'div',
+                      { key: node.id },
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: `dsh-env-session${node.on ? ' on' : ''}`,
+                          onClick: () => openSession(node.id),
+                        },
+                        h('span', { className: `dsh-env-mark ${node.mark}` }),
+                        node.title,
+                      ),
+                      node.children.length > 0 &&
+                        h(
+                          'div',
+                          { className: 'dsh-env-session-kids' },
+                          node.children.map(renderNode),
+                        ),
+                    )
+                  }
+                  return h(
+                    'div',
+                    { className: 'dsh-env-sessions' },
+                    h('div', { className: 'dsh-env-sessions-label' }, 'SESSIONS'),
+                    h('div', { className: 'dsh-env-session-tree' }, tree.map(renderNode)),
+                  )
+                })(),
             )
           }),
         ),
@@ -329,13 +428,22 @@ window.__ModuleLoader__.load({
         document.head.appendChild(style)
         return () => style.remove()
       }, 'env-sidebar')
+      function Browser(props) {
+        return h(EnvironmentsBrowser, {
+          ...props,
+          sessionsList: ctx.sessions.list,
+          openSession: sid => {
+            ctx.sessions.open(sid)
+          },
+        })
+      }
       ctx.slots.inject('sidebar.workspaces', () =>
-        ctx.slots.register({ name: 'sidebar.workspaces', priority: -10 }, EnvironmentsBrowser),
+        ctx.slots.register({ name: 'sidebar.workspaces', priority: -10 }, Browser),
       )
     }
 
     module.exports.apply = apply
-    module.exports.inject = ['slots']
+    module.exports.inject = ['slots', 'sessions']
     return module.exports
   },
 })
