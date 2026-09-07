@@ -18,6 +18,9 @@ export function parseRepoRef(input: string): {
   } else {
     throw new Error(`env-builder: invalid repo ref "${input}"`)
   }
+  if (owner === '.' || owner === '..' || repo === '.' || repo === '..') {
+    throw new Error(`env-builder: invalid repo ref "${input}"`)
+  }
   return {
     owner,
     repo,
