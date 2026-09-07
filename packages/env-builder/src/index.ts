@@ -69,7 +69,6 @@ export default class EnvBuilder extends Service {
       }),
     )
 
-
     ctx.tools.register(
       defineTool({
         name: 'env_remove_component',
@@ -237,7 +236,9 @@ export default class EnvBuilder extends Service {
       return
     }
 
-    const m = path.match(new RegExp(`^${base}/environments/([^/]+)(?:/(components|component-status|reset|select|running))?$`))
+    const m = path.match(
+      new RegExp(`^${base}/environments/([^/]+)(?:/(components|component-status|reset|select|running))?$`),
+    )
     if (!m) throw new HttpError(`env-builder: bad path ${path}`, 404)
     const id = decodeURIComponent(m[1])
     const action = m[2]
@@ -283,7 +284,6 @@ export default class EnvBuilder extends Service {
       write(res, 200, 'application/json; charset=utf-8', JSON.stringify({ path: dir }))
       return
     }
-
 
     if (method === 'DELETE' && action === 'components') {
       let body: { repo?: string }
