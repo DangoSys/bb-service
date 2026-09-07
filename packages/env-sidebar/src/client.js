@@ -16,6 +16,7 @@ window.__ModuleLoader__.load({
     const { useEffect, useState } = React
     const h = React.createElement
     const API = '/integrations/env-builder'
+    const ROLE_REPOS = '/integrations/role/repos'
     const STYLE_ID = 'dsh-env-sidebar-style'
     const CSS = `
 .dsh-env-root{display:flex;flex-direction:column;gap:8px;padding:8px 10px;min-height:0;height:100%;box-sizing:border-box;font:13px system-ui}
@@ -57,6 +58,16 @@ window.__ModuleLoader__.load({
         return text
       }
     }
+    async function addWatchlist(repo) {
+      const res = await fetch(ROLE_REPOS, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ repo }),
+      })
+      const text = await res.text()
+      if (!res.ok) throw new Error(text)
+    }
+
     function EnvironmentsBrowser({ wide }) {
       const [envs, setEnvs] = useState([])
       const [sel, setSel] = useState(null)
@@ -256,6 +267,11 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'dsh-env-repos' },
+            h('button', {
+              type: 'button',
+              disabled: busy || !selRepo,
+              onClick: () => void run(() => addWatchlist(selRepo)),
+            }, 'Add selected to watchlist'),
             current.components.length
               ? current.components.map(c => {
                   const ref = `${c.owner}/${c.repo}`
