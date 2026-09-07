@@ -36,6 +36,14 @@ export class EnvStore {
       if (typeof env.running !== 'boolean') {
         throw new Error(`env-builder: environment ${env.id} missing boolean running`)
       }
+      if (!Array.isArray(env.sessionIds)) {
+        throw new Error(`env-builder: environment ${env.id} missing sessionIds array`)
+      }
+      for (const sid of env.sessionIds) {
+        if (typeof sid !== 'string' || !sid) {
+          throw new Error(`env-builder: environment ${env.id} has invalid session id`)
+        }
+      }
       if (!Array.isArray(env.components)) {
         throw new Error(`env-builder: environment ${env.id} missing components array`)
       }
@@ -66,7 +74,7 @@ export class EnvStore {
     const id = nextProjectId(manifest.environments.map(e => e.id))
     const path = join(this.root, id)
     mkdirSync(path, { recursive: true })
-    const env: EnvRecord = { id, path, components: [], running: false }
+    const env: EnvRecord = { id, path, components: [], running: false, sessionIds: [] }
     manifest.environments.push(env)
     this.save(manifest)
     return env
@@ -195,6 +203,31 @@ export class EnvStore {
     comp.status = parsed
     this.save(manifest)
     return comp
+  }
+
+  attachSession(envId: string, sessionId: string): EnvRecord {
+    if (typeof sessionId !== 'string' || !sessionId) throw new Error('env-builder: missing session id')
+    const manifest = this.load()
+    const env = manifest.environments.find(e => e.id === envId)
+    if (!env) throw new Error(`env-builder: unknown environment ${envId}`)
+    if (env.sessionIds.includes(sessionId)) {
+      throw new Error(`env-builder: environment ${envId} already has session ${sessionId}`)
+    }
+    env.sessionIds.push(sessionId)
+    this.save(manifest)
+    return env
+  }
+
+  detachSession(envId: string, sessionId: string): EnvRecord {
+    if (typeof sessionId !== 'string' || !sessionId) throw new Error('env-builder: missing session id')
+    const manifest = this.load()
+    const env = manifest.environments.find(e => e.id === envId)
+    if (!env) throw new Error(`env-builder: unknown environment ${envId}`)
+    const idx = env.sessionIds.indexOf(sessionId)
+    if (idx < 0) throw new Error(`env-builder: environment ${envId} has no session ${sessionId}`)
+    env.sessionIds.splice(idx, 1)
+    this.save(manifest)
+    return env
   }
 
   setRunning(id: string, running: boolean): EnvRecord {

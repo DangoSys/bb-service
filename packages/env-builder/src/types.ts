@@ -13,6 +13,7 @@ export interface EnvRecord {
   path: string
   components: EnvComponent[]
   running: boolean
+  sessionIds: string[]
 }
 
 export interface EnvManifest {
