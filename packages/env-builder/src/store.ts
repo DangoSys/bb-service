@@ -161,7 +161,7 @@ export class EnvStore {
     return env
   }
 
-    reset(envId: string): void {
+  reset(envId: string): void {
     const env = this.get(envId)
     for (const c of env.components) {
       resetRepo(join(env.path, c.dir))
