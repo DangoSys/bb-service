@@ -176,6 +176,22 @@ describe('EnvStore', () => {
     expect(store.load().selectedRepoRef).toBeUndefined()
   })
 
+
+  it('rename moves dir and throws on missing or conflict', () => {
+    const env = store.create()
+    store.select(env.id)
+    const renamed = store.rename(env.id, 'alpha')
+    expect(renamed.id).toBe('alpha')
+    expect(existsSync(join(root, 'alpha'))).toBe(true)
+    expect(existsSync(join(root, 'project1'))).toBe(false)
+    expect(store.selected()?.id).toBe('alpha')
+    expect(() => store.rename('missing', 'beta')).toThrow(/unknown environment/)
+    store.create()
+    expect(() => store.rename('project1', 'alpha')).toThrow(/conflict/)
+    const next = store.create()
+    expect(next.id).toBe('project2')
+  })
+
   it('attachSession and detachSession throw on missing mapping', () => {
     const env = store.create()
     expect(store.attachSession(env.id, 's1').sessionIds).toEqual(['s1'])
