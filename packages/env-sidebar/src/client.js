@@ -284,7 +284,7 @@ window.__ModuleLoader__.load({
         return () => style.remove()
       }, 'env-sidebar')
       ctx.slots.inject('sidebar.workspaces', () =>
-        ctx.slots.register({ name: 'sidebar.workspaces', priority: -10 }, EnvironmentsBrowser),
+        ctx.slots.register({ name: 'sidebar.workspaces' }, EnvironmentsBrowser),
       )
     }
 
