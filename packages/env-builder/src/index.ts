@@ -135,7 +135,6 @@ export default class EnvBuilder extends Service {
       }),
     )
 
-
     ctx.tools.register(
       defineTool({
         name: 'env_attach_session',
@@ -341,7 +340,6 @@ export default class EnvBuilder extends Service {
       )
       return
     }
-
 
     if (method === 'POST' && action === 'sessions') {
       let body: { sessionId?: string }
