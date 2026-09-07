@@ -33,3 +33,11 @@ export function resetRepo(dir: string): void {
     }
   }
 }
+
+export function remoteOriginUrl(dir: string): string {
+  const r = spawnSync('git', ['-C', dir, 'remote', 'get-url', 'origin'], { encoding: 'utf8' })
+  if (r.status !== 0) throw new Error(`env-builder: git remote get-url origin failed in ${dir}`)
+  const url = (r.stdout || '').trim()
+  if (!url) throw new Error(`env-builder: empty origin remote in ${dir}`)
+  return url
+}
