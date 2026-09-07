@@ -88,7 +88,9 @@ export class EnvStore {
   selected(): EnvRecord | undefined {
     const manifest = this.load()
     if (!manifest.selectedId) return undefined
-    return manifest.environments.find(e => e.id === manifest.selectedId)
+    const env = manifest.environments.find(e => e.id === manifest.selectedId)
+    if (!env) throw new Error(`env-builder: selected environment missing ${manifest.selectedId}`)
+    return env
   }
 
   selectRepo(ref: string): string {
@@ -106,9 +108,9 @@ export class EnvStore {
     const manifest = this.load()
     if (!manifest.selectedRepoRef) return undefined
     const env = this.selected()
-    if (!env) return undefined
+    if (!env) throw new Error(`env-builder: selectedRepoRef set without selected environment`)
     const comp = env.components.find(c => `${c.owner}/${c.repo}` === manifest.selectedRepoRef)
-    if (!comp) return undefined
+    if (!comp) throw new Error(`env-builder: selected repository missing ${manifest.selectedRepoRef}`)
     return manifest.selectedRepoRef
   }
 
