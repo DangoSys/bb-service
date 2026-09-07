@@ -47,8 +47,7 @@ window.__ModuleLoader__.load({
 .dsh-env-x{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border:2px solid var(--dsh-env-surface);border-radius:50%;padding:0;background:#ef4444;color:#fff;font-size:10px;line-height:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;z-index:1}
 .dsh-env-sessions{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .dsh-env-sessions-head{display:flex;align-items:center;justify-content:space-between;padding:0 4px}
-.dsh-env-sessions-label,.dsh-env-sessions-activity{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dsh-env-muted)}
-.dsh-env-sessions-activity{letter-spacing:.02em;text-transform:none}
+.dsh-env-sessions-label{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dsh-env-muted)}
 .dsh-env-session-tree{display:flex;flex-direction:column;gap:2px;border:1px solid var(--dsh-env-border);border-radius:10px;padding:4px;background:var(--dsh-env-surface-muted)}
 .dsh-env-session{display:flex;align-items:center;gap:8px;min-height:30px;border:1px solid transparent;border-radius:7px;padding:4px 8px;background:transparent;font-size:12px;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit}
 .dsh-env-session:hover{background:color-mix(in srgb,#3b82f6 6%,var(--dsh-env-surface))}
@@ -424,12 +423,7 @@ window.__ModuleLoader__.load({
                   return h(
                     'div',
                     { className: 'dsh-env-sessions' },
-                    h(
-                      'div',
-                      { className: 'dsh-env-sessions-head' },
-                      h('div', { className: 'dsh-env-sessions-label' }, 'SESSIONS'),
-                      h('div', { className: 'dsh-env-sessions-activity' }, 'activity'),
-                    ),
+                    h('div', { className: 'dsh-env-sessions-label' }, 'SESSIONS'),
                     h('div', { className: 'dsh-env-session-tree' }, tree.map(renderNode)),
                   )
                 })(),
