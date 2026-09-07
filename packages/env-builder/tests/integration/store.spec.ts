@@ -191,7 +191,6 @@ describe('EnvStore', () => {
     expect(next.id).toBe('project2')
   })
 
-
   it('bindComponentSession and removeComponent clears bound session', () => {
     const env = store.create()
     const man = store.load()
