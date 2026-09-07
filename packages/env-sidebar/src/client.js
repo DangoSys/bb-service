@@ -244,9 +244,7 @@ window.__ModuleLoader__.load({
                       ev.preventDefault()
                       const id = window.prompt('Rename environment', e.id)
                       if (!id || id === e.id) return
-                      void run(() =>
-                        api('POST', `/environments/${encodeURIComponent(e.id)}/rename`, { id }),
-                      )
+                      void run(() => api('POST', `/environments/${encodeURIComponent(e.id)}/rename`, { id }))
                     },
                   },
                   e.id,
