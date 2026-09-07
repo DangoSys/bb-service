@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { nextProjectId } from './ids.ts'
 import { parseRepoRef } from './parse.ts'
@@ -226,6 +226,28 @@ export class EnvStore {
     const idx = env.sessionIds.indexOf(sessionId)
     if (idx < 0) throw new Error(`env-builder: environment ${envId} has no session ${sessionId}`)
     env.sessionIds.splice(idx, 1)
+    this.save(manifest)
+    return env
+  }
+
+  rename(id: string, newId: string): EnvRecord {
+    if (typeof newId !== 'string' || !newId) throw new Error('env-builder: missing new environment id')
+    if (newId.includes('/') || newId.includes('\\') || newId === '.' || newId === '..') {
+      throw new Error(`env-builder: invalid environment id ${newId}`)
+    }
+    const manifest = this.load()
+    const idx = manifest.environments.findIndex(e => e.id === id)
+    if (idx < 0) throw new Error(`env-builder: unknown environment ${id}`)
+    if (manifest.environments.some(e => e.id === newId)) {
+      throw new Error(`env-builder: environment id conflict ${newId}`)
+    }
+    const env = manifest.environments[idx]
+    const newPath = join(this.root, newId)
+    if (existsSync(newPath)) throw new Error(`env-builder: environment path exists ${newPath}`)
+    renameSync(env.path, newPath)
+    env.id = newId
+    env.path = newPath
+    if (manifest.selectedId === id) manifest.selectedId = newId
     this.save(manifest)
     return env
   }

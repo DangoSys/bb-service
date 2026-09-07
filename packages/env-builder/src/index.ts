@@ -163,6 +163,19 @@ export default class EnvBuilder extends Service {
 
     ctx.tools.register(
       defineTool({
+        name: 'env_rename',
+        description: 'Rename an environment id; throws if missing or conflict.',
+        parameters: {
+          env: { type: 'string', required: true, description: 'Current environment id' },
+          id: { type: 'string', required: true, description: 'New environment id' },
+        },
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async args => JSON.stringify(this.store.rename(args.env, args.id)),
+      }),
+    )
+
+    ctx.tools.register(
+      defineTool({
         name: 'env_set_running',
         description: 'Set whether an environment is running (Live indicator).',
         parameters: {
@@ -263,7 +276,9 @@ export default class EnvBuilder extends Service {
     }
 
     const m = path.match(
-      new RegExp(`^${base}/environments/([^/]+)(?:/(components|component-status|sessions|reset|select|running))?$`),
+      new RegExp(
+        `^${base}/environments/([^/]+)(?:/(components|component-status|sessions|reset|select|running|rename))?$`,
+      ),
     )
     if (!m) throw new HttpError(`env-builder: bad path ${path}`, 404)
     const id = decodeURIComponent(m[1])
@@ -338,6 +353,18 @@ export default class EnvBuilder extends Service {
         'application/json; charset=utf-8',
         JSON.stringify(this.store.setComponentStatus(id, body.repo, body.status)),
       )
+      return
+    }
+
+    if (method === 'POST' && action === 'rename') {
+      let body: { id?: string }
+      try {
+        body = JSON.parse(await readBody(req)) as { id?: string }
+      } catch {
+        throw new HttpError('env-builder: invalid json body', 400)
+      }
+      if (!body.id) throw new HttpError('env-builder: missing new environment id', 400)
+      write(res, 200, 'application/json; charset=utf-8', JSON.stringify(this.store.rename(id, body.id)))
       return
     }
 
