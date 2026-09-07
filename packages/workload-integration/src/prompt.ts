@@ -11,7 +11,7 @@ export function playbookText(repoPath: string): string {
 本阶段只做模型侧：在本地把该模型跑出与参考一致的正确结果。不绑 chip/core，
 不跑 rushB / 仿真 / FPGA，也不做 buddy-opt / buddy-translate / buddy-llc 等 lowering。
 
-开始前先调用 \`ensure_repo({ name: "buckyball" })\`，把仓库装到 ${repoPath}。
+开始前先调用 \`env_ensure_component({ name: "buckyball" })\`，使用当前选中环境的 checkout（${repoPath}）。
 
 ## 修改范围
 
@@ -42,7 +42,7 @@ per-core 编译器、bbdev \`MODEL_TARGETS\` / \`MODEL_LAYOUT\`。参考里若�
 
 ## 步骤
 
-1. \`ensure_repo({ name: "buckyball" })\`
+1. \`env_ensure_component({ name: "buckyball" })\`
 2. \`buckyball_model_info\` → 弄清层类型 / shape / dtype / checkpoint。
 3. \`buckyball_existing_models_index\` → 选同类参考，搭目录并注册。
 4. 用官方/原始实现准备一个固定输入，得到正确的全输出参考（不要只比 argmax）。

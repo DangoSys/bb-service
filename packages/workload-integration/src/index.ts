@@ -1,8 +1,8 @@
 /**
  * Buckyball workload-construction capability for the DeepSeek Harness.
  *
- * Requires `ctx.repos` from `@dangosys/dsh-open-source-collaboration`. Call
- * `ensure_repo({ name: "buckyball" })` before workload tools that touch the tree.
+ * Requires selected environment and repository via env-builder, and watchlist
+ * via open-source-collaboration role.
  * @module dsh-workload-integration
  */
 
@@ -14,7 +14,7 @@ import { defineExistingModelsIndexTool } from './tools/existing-models-index.ts'
 import { defineWorkloadAuditTool } from './tools/workload-audit.ts'
 
 export const name = 'tool-workload-integration'
-export const inject = ['tools', 'systemPrompt', 'repos']
+export const inject = ['tools', 'systemPrompt', 'repos', 'envBuilder']
 
 export interface Config {
   /** HuggingFace fetch timeout in milliseconds. */
@@ -28,22 +28,25 @@ export const Config: z<Config> = z.object({
 declare module '@deepseek-ai/cordis' {
   interface Context {
     repos: {
-      path(name: string): string
-      get(name: string): string
-      ensure(name: string): string
       readonly watchlist: readonly string[]
-      readonly selected: string | undefined
+    }
+    envBuilder: {
+      store: {
+        selectedRepo(): string | undefined
+        ensureComponent(name: string): string
+      }
     }
   }
 }
+
 function selectedRepoPath(ctx: Context): string {
-  const repo = ctx.repos.selected
+  const repo = ctx.envBuilder.store.selectedRepo()
   if (repo === undefined) throw new Error('workload integration requires a selected repository')
   if (!ctx.repos.watchlist.includes(repo)) throw new Error('selected repository is not in the watchlist: ' + repo)
   const separator = repo.indexOf('/')
   if (separator <= 0 || separator === repo.length - 1)
     throw new Error('selected repository must use owner/name format: ' + repo)
-  return ctx.repos.get(repo.slice(separator + 1))
+  return ctx.envBuilder.store.ensureComponent(repo.slice(separator + 1))
 }
 
 export function apply(ctx: Context, config: Config): void {
@@ -51,7 +54,7 @@ export function apply(ctx: Context, config: Config): void {
   ctx.systemPrompt.section({
     name: 'buckyball:workload',
     order: 60,
-    text: () => (ctx.repos.selected === undefined ? '' : playbookText(buckyball())),
+    text: () => (ctx.envBuilder.store.selectedRepo() === undefined ? '' : playbookText(buckyball())),
   })
   ctx.tools.register(defineModelInfoTool(config))
   ctx.tools.register(defineExistingModelsIndexTool(buckyball))
