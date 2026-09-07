@@ -89,7 +89,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-
     function sessionTitle(s) {
       const title = s.displayTitle || s.title
       if (typeof title !== 'string' || !title) throw new Error(`env-sidebar: session ${s.id} missing title`)
@@ -400,11 +399,7 @@ window.__ModuleLoader__.load({
                         node.title,
                       ),
                       node.children.length > 0 &&
-                        h(
-                          'div',
-                          { className: 'dsh-env-session-kids' },
-                          node.children.map(renderNode),
-                        ),
+                        h('div', { className: 'dsh-env-session-kids' }, node.children.map(renderNode)),
                     )
                   }
                   return h(
