@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { nextProjectId } from './ids.ts'
 import { parseRepoRef } from './parse.ts'
 import { parseComponentStatus, type EnvManifest, type EnvRecord } from './types.ts'
-import { cloneRepo, resetRepo } from './git.ts'
+import { cloneRepo, remoteOriginUrl, resetRepo } from './git.ts'
 
 export class EnvStore {
   constructor(readonly root: string) {}
@@ -145,8 +145,16 @@ export class EnvStore {
     const repo = this.selectedRepo()
     if (repo === undefined) throw new Error('env-builder: no repository selected')
     if (repo.split('/')[1] !== name) throw new Error(`env-builder: selected repository is ${repo}, not */${name}`)
-    const dir = this.componentPath(name)
+    const env = this.selected()
+    if (!env) throw new Error('env-builder: no environment selected')
+    const comp = env.components.find(c => c.repo === name)
+    if (!comp) throw new Error(`env-builder: environment ${env.id} has no component ${name}`)
+    const dir = join(env.path, comp.dir)
     if (!existsSync(join(dir, '.git'))) throw new Error(`env-builder: component not cloned: ${name}`)
+    const origin = remoteOriginUrl(dir)
+    if (origin.replace(/\.git$/, '') !== comp.url.replace(/\.git$/, '')) {
+      throw new Error(`env-builder: component ${name} origin ${origin} != ${comp.url}`)
+    }
     return dir
   }
 
