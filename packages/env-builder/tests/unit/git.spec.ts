@@ -15,9 +15,9 @@ describe('cloneRepo', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  it('removes partial dir on clone failure', () => {
+  it('removes partial dir on clone failure', async () => {
     const dir = join(root, 'partial')
-    expect(() => cloneRepo('file:///no/such/repo.git', dir)).toThrow(/git clone failed/)
+    await expect(cloneRepo('file:///no/such/repo.git', dir)).rejects.toThrow(/git clone failed/)
     expect(existsSync(dir)).toBe(false)
   })
 })

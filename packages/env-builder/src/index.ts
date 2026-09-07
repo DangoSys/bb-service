@@ -65,7 +65,37 @@ export default class EnvBuilder extends Service {
           repo: { type: 'string', required: true, description: 'owner/repo or https://github.com/owner/repo' },
         },
         output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
-        execute: async args => this.store.addComponent(args.env, args.repo),
+        execute: async args => await this.store.addComponent(args.env, args.repo),
+      }),
+    )
+
+    ctx.tools.register(
+      defineTool({
+        name: 'env_remove_component',
+        description: 'Remove a GitHub component (owner/name) from an environment.',
+        parameters: {
+          env: { type: 'string', required: true, description: 'Environment id' },
+          repo: { type: 'string', required: true, description: 'owner/name' },
+        },
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async args => {
+          this.store.removeComponent(args.env, args.repo)
+          return `removed ${args.repo} from ${args.env}`
+        },
+      }),
+    )
+
+    ctx.tools.register(
+      defineTool({
+        name: 'env_set_component_status',
+        description: 'Set component status: ready | modified | installing.',
+        parameters: {
+          env: { type: 'string', required: true, description: 'Environment id' },
+          repo: { type: 'string', required: true, description: 'owner/name' },
+          status: { type: 'string', required: true, description: 'ready | modified | installing' },
+        },
+        output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
+        execute: async args => JSON.stringify(this.store.setComponentStatus(args.env, args.repo, args.status)),
       }),
     )
 
@@ -206,7 +236,9 @@ export default class EnvBuilder extends Service {
       return
     }
 
-    const m = path.match(new RegExp(`^${base}/environments/([^/]+)(?:/(components|reset|select|running))?$`))
+    const m = path.match(
+      new RegExp(`^${base}/environments/([^/]+)(?:/(components|component-status|reset|select|running))?$`),
+    )
     if (!m) throw new HttpError(`env-builder: bad path ${path}`, 404)
     const id = decodeURIComponent(m[1])
     const action = m[2]
@@ -248,8 +280,38 @@ export default class EnvBuilder extends Service {
         throw new HttpError('env-builder: invalid json body', 400)
       }
       if (!body.repo) throw new HttpError('env-builder: missing repo', 400)
-      const dir = this.store.addComponent(id, body.repo)
+      const dir = await this.store.addComponent(id, body.repo)
       write(res, 200, 'application/json; charset=utf-8', JSON.stringify({ path: dir }))
+      return
+    }
+
+    if (method === 'DELETE' && action === 'components') {
+      let body: { repo?: string }
+      try {
+        body = JSON.parse(await readBody(req)) as { repo?: string }
+      } catch {
+        throw new HttpError('env-builder: invalid json body', 400)
+      }
+      if (!body.repo) throw new HttpError('env-builder: missing repo', 400)
+      this.store.removeComponent(id, body.repo)
+      write(res, 200, 'text/plain; charset=utf-8', `removed ${body.repo}`)
+      return
+    }
+
+    if (method === 'POST' && action === 'component-status') {
+      let body: { repo?: string; status?: unknown }
+      try {
+        body = JSON.parse(await readBody(req)) as { repo?: string; status?: unknown }
+      } catch {
+        throw new HttpError('env-builder: invalid json body', 400)
+      }
+      if (!body.repo) throw new HttpError('env-builder: missing repo', 400)
+      write(
+        res,
+        200,
+        'application/json; charset=utf-8',
+        JSON.stringify(this.store.setComponentStatus(id, body.repo, body.status)),
+      )
       return
     }
 

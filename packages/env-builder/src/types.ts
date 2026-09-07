@@ -1,8 +1,11 @@
+export type ComponentStatus = 'ready' | 'modified' | 'installing'
+
 export interface EnvComponent {
   owner: string
   repo: string
   url: string
   dir: string
+  status: ComponentStatus
 }
 
 export interface EnvRecord {
@@ -17,4 +20,13 @@ export interface EnvManifest {
   environments: EnvRecord[]
   selectedId?: string
   selectedRepoRef?: string
+}
+
+const STATUSES = new Set<ComponentStatus>(['ready', 'modified', 'installing'])
+
+export function parseComponentStatus(status: unknown): ComponentStatus {
+  if (typeof status !== 'string' || !STATUSES.has(status as ComponentStatus)) {
+    throw new Error(`env-builder: invalid component status ${String(status)}`)
+  }
+  return status as ComponentStatus
 }

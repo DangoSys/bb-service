@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { join } from 'node:path'
 import { nextProjectId } from './ids.ts'
 import { parseRepoRef } from './parse.ts'
-import type { EnvManifest, EnvRecord } from './types.ts'
+import { parseComponentStatus, type EnvManifest, type EnvRecord } from './types.ts'
 import { cloneRepo, resetRepo } from './git.ts'
 
 export class EnvStore {
@@ -35,6 +35,12 @@ export class EnvStore {
     for (const env of raw.environments) {
       if (typeof env.running !== 'boolean') {
         throw new Error(`env-builder: environment ${env.id} missing boolean running`)
+      }
+      if (!Array.isArray(env.components)) {
+        throw new Error(`env-builder: environment ${env.id} missing components array`)
+      }
+      for (const c of env.components) {
+        parseComponentStatus(c.status)
       }
     }
     return raw
@@ -136,7 +142,7 @@ export class EnvStore {
     return dir
   }
 
-  addComponent(envId: string, ref: string): string {
+  async addComponent(envId: string, ref: string): Promise<string> {
     const parsed = parseRepoRef(ref)
     const manifest = this.load()
     const env = manifest.environments.find(e => e.id === envId)
@@ -145,10 +151,50 @@ export class EnvStore {
       throw new Error(`env-builder: duplicate component dir ${parsed.dir} in ${envId}`)
     }
     const dir = join(env.path, parsed.dir)
-    cloneRepo(parsed.url, dir)
-    env.components.push(parsed)
+    env.components.push({ ...parsed, status: 'installing' })
     this.save(manifest)
+    try {
+      await cloneRepo(parsed.url, dir)
+    } catch (err) {
+      const failed = this.load()
+      const fe = failed.environments.find(e => e.id === envId)
+      if (!fe) throw err
+      fe.components = fe.components.filter(c => c.dir !== parsed.dir)
+      this.save(failed)
+      throw err
+    }
+    const done = this.load()
+    const de = done.environments.find(e => e.id === envId)
+    if (!de) throw new Error(`env-builder: unknown environment ${envId}`)
+    const comp = de.components.find(c => c.dir === parsed.dir)
+    if (!comp) throw new Error(`env-builder: component missing after clone ${parsed.dir}`)
+    comp.status = 'ready'
+    this.save(done)
     return dir
+  }
+
+  removeComponent(envId: string, ref: string): void {
+    const manifest = this.load()
+    const env = manifest.environments.find(e => e.id === envId)
+    if (!env) throw new Error(`env-builder: unknown environment ${envId}`)
+    const idx = env.components.findIndex(c => `${c.owner}/${c.repo}` === ref)
+    if (idx < 0) throw new Error(`env-builder: environment ${envId} has no component ${ref}`)
+    const [comp] = env.components.splice(idx, 1)
+    rmSync(join(env.path, comp.dir), { recursive: true, force: true })
+    if (manifest.selectedRepoRef === ref) delete manifest.selectedRepoRef
+    this.save(manifest)
+  }
+
+  setComponentStatus(envId: string, ref: string, status: unknown) {
+    const parsed = parseComponentStatus(status)
+    const manifest = this.load()
+    const env = manifest.environments.find(e => e.id === envId)
+    if (!env) throw new Error(`env-builder: unknown environment ${envId}`)
+    const comp = env.components.find(c => `${c.owner}/${c.repo}` === ref)
+    if (!comp) throw new Error(`env-builder: environment ${envId} has no component ${ref}`)
+    comp.status = parsed
+    this.save(manifest)
+    return comp
   }
 
   setRunning(id: string, running: boolean): EnvRecord {
