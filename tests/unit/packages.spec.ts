@@ -20,6 +20,7 @@ describe('local dsh package contracts', () => {
   const packages = [
     ['packages/env-builder/package.json', 'packages/env-builder/cordis.patch.yml'],
     ['packages/hook-github/package.json', 'packages/hook-github/cordis.patch.yml'],
+    ['packages/pr-bot-path/package.json', 'packages/pr-bot-path/cordis.patch.yml'],
     ['packages/hook-Zulip/package.json', 'packages/hook-Zulip/cordis.patch.yml'],
     ['packages/env-sidebar/package.json', 'packages/env-sidebar/cordis.patch.yml'],
     ['packages/collaboration/package.json', 'packages/collaboration/cordis.patch.yml'],
