@@ -19,6 +19,7 @@ function readJson(path: string): PackageManifest {
 describe('local dsh package contracts', () => {
   const packages = [
     ['packages/env-builder/package.json', 'packages/env-builder/cordis.patch.yml'],
+    ['packages/hook-github/package.json', 'packages/hook-github/cordis.patch.yml'],
     ['packages/env-sidebar/package.json', 'packages/env-sidebar/cordis.patch.yml'],
     ['packages/collaboration/package.json', 'packages/collaboration/cordis.patch.yml'],
     ['packages/singularity/package.json', 'packages/singularity/cordis.patch.yml'],
