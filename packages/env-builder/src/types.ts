@@ -6,6 +6,7 @@ export interface EnvComponent {
   url: string
   dir: string
   status: ComponentStatus
+  sessionId?: string
 }
 
 export interface EnvRecord {
