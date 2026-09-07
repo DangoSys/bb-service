@@ -281,12 +281,11 @@ window.__ModuleLoader__.load({
         style.id = STYLE_ID
         style.textContent = CSS
         document.head.appendChild(style)
-        const stop = ctx.slots.register({ name: 'sidebar.workspaces', priority: -10 }, EnvironmentsBrowser)
-        return () => {
-          stop()
-          style.remove()
-        }
+        return () => style.remove()
       }, 'env-sidebar')
+      ctx.slots.inject('sidebar.workspaces', () =>
+        ctx.slots.register({ name: 'sidebar.workspaces', priority: -10 }, EnvironmentsBrowser),
+      )
     }
 
     module.exports.apply = apply
