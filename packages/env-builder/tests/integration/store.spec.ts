@@ -21,10 +21,12 @@ describe('EnvStore', () => {
   it('create makes project1 and manifest', () => {
     const env = store.create()
     expect(env.id).toBe('project1')
+    expect(env.running).toBe(false)
     expect(existsSync(env.path)).toBe(true)
     const man = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'))
     expect(man.version).toBe(1)
     expect(man.environments).toHaveLength(1)
+    expect(man.environments[0].running).toBe(false)
   })
 
   it('delete removes dir and manifest entry', () => {
@@ -120,5 +122,15 @@ describe('EnvStore', () => {
     man.selectedRepoRef = 'DangoSys/missing'
     writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(man, null, 2)}\n`)
     expect(() => store.selectedRepo()).toThrow(/selected repository missing/)
+  })
+
+  it('setRunning toggles and rejects non-boolean on load', () => {
+    const env = store.create()
+    expect(store.setRunning(env.id, true).running).toBe(true)
+    expect(store.get(env.id).running).toBe(true)
+    const man = store.load()
+    delete (man.environments[0] as { running?: boolean }).running
+    writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(man, null, 2)}\n`)
+    expect(() => store.load()).toThrow(/missing boolean running/)
   })
 })
