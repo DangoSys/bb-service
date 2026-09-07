@@ -103,4 +103,22 @@ describe('EnvStore', () => {
     store.reset(env.id)
     expect(existsSync(join(dir, 'junk.txt'))).toBe(false)
   })
+
+  it('selected throws when selectedId is missing from environments', () => {
+    const env = store.create()
+    store.select(env.id)
+    const man = store.load()
+    man.environments = []
+    writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(man, null, 2)}\n`)
+    expect(() => store.selected()).toThrow(/selected environment missing/)
+  })
+
+  it('selectedRepo throws when selectedRepoRef is inconsistent', () => {
+    const env = store.create()
+    store.select(env.id)
+    const man = store.load()
+    man.selectedRepoRef = 'DangoSys/missing'
+    writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(man, null, 2)}\n`)
+    expect(() => store.selectedRepo()).toThrow(/selected repository missing/)
+  })
 })
