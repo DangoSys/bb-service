@@ -112,12 +112,10 @@ window.__ModuleLoader__.load({
         const s = byId[id]
         if (!s) throw new Error(`env-sidebar: session ${id} not in sessions.list`)
         const parentId = s.parentId
-        if (parentId == null) {
+        if (parentId == null || !set.has(parentId)) {
+          // parent outside env.sessionIds (e.g. singularity root) — env-panel tree root
           roots.push(id)
           continue
-        }
-        if (!set.has(parentId)) {
-          throw new Error(`env-sidebar: session ${id} parent ${parentId} not in env.sessionIds`)
         }
         if (!byId[parentId]) {
           throw new Error(`env-sidebar: session parent ${parentId} not in sessions.list`)
