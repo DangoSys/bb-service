@@ -26,6 +26,10 @@ describe('local dsh package contracts', () => {
     ['packages/collaboration/package.json', 'packages/collaboration/cordis.patch.yml'],
     ['packages/singularity/package.json', 'packages/singularity/cordis.patch.yml'],
     ['packages/workload-integration/package.json', 'packages/workload-integration/cordis.patch.yml'],
+    ['packages/chip-designer/package.json', 'packages/chip-designer/cordis.patch.yml'],
+    ['packages/ball-designer/package.json', 'packages/ball-designer/cordis.patch.yml'],
+    ['packages/verify-runner/package.json', 'packages/verify-runner/cordis.patch.yml'],
+    ['packages/pr-reviewer/package.json', 'packages/pr-reviewer/cordis.patch.yml'],
   ] as const
 
   it.each(packages)('%s has a buildable dsh bundle declaration', (manifestPath, patchPath) => {
