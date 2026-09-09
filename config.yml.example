@@ -27,7 +27,33 @@
 
 - id: tool-workload-integration
   config:
+    # [Required] Absolute path of the local buckyball repository checkout
+    repoPath: ''
     # [Required] HuggingFace Read token (gated/private models)
     hfToken: ''
     # [Optional] HuggingFace API base URL
     hfEndpoint: https://huggingface.co
+
+# - id: tool-chip-designer
+#   config:
+#     # [Required] Absolute path of the local buckyball repository checkout
+#     repoPath: ''
+
+# - id: tool-ball-designer
+#   config:
+#     # [Required] Absolute path of the local buckyball repository checkout
+#     repoPath: ''
+
+# - id: tool-verify-runner
+#   config:
+#     # [Required] Absolute path of the local buckyball repository checkout
+#     repoPath: ''
+#     # [Optional] Directory for bbdev task logs and registries (defaults to a tmpdir)
+#     taskDir: ''
+#     # [Optional] bbdev executable overriding the PATH lookup
+#     bbdevRunner: ''
+
+# - id: pr-reviewer
+#   config:
+#     # [Required] Absolute path of the local buckyball repository checkout
+#     repoPath: ''
