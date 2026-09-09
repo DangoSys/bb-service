@@ -22,19 +22,20 @@
 
 ## 1. buckyball 仓库结构与角色
 
-| 目录 | 角色 | 证据 |
-|---|---|---|
-| `arch/` | Chisel/Chipyard RTL 主框架；`arch/src/main/scala/framework/` = balldomain(Blink/BBus/RS)/memdomain(SRAM bank)/frontend/system；`arch/sims/{base,verilator,p2e,firesim,scu}/` = 各仿真后端 Config | `$BB/arch/src/main/scala/framework/balldomain/blink/blink.scala` |
-| `compiler/` | 薄壳：Buckyball dialect + Lowering pass；MLIR 本体在子模块 `compiler/thirdparty/buddy-mlir` | `$BB/compiler/src/{Dialect/Buckyball,Conversion}` |
-| `bb-tests/` | 统一测试框架（workload 库 + CTest/OpTest/ModelTest，CMake 构建） | `$BB/bb-tests/workloads/{lib,src}` |
-| `bebop/` | Rust 敏捷仿真框架（bemu 纯软件模拟 / verilator 节点 / p2e 上板） | `$BB/bebop/src/nodes/{bemu,verilator,p2e}` |
-| `bbdev/` | 开发者工具链：Python CLI + Motia(iii) workflow 后端 + **MCP server** | `$BB/bbdev/{bbdev,api,mcp}` |
-| `examples/` | 用户设计的家：`balls/`(pin `9bb40565` 实测 15 个 ball + 一个 `common/`；初探记作 10 个)、`chips/`(toy/pebble/poly/goban/multi-rocket)、`cores/`(rocket/toy/pebble/goban/prefill/decode) | `$BB/examples/` |
-| `verify/` | UVM 验证框架子模块（VCS），含 Blink 通用 UVM 组件 | `$BB/verify/uvm/src/bb_blink_if.sv` |
-| `docs/` | Obsidian 文档子模块；教程在 `docs/zh/教程/` | 见下 |
-| `.agents/` | **agent skills 与 mcps（本项目最重要的资产之一）**；上游 84a2fd85 起取代原 `.claude/`（含 `CLAUDE.md`，已删） | `$BB/.agents/skills/`（子模块 pin `df200963`，5 份 SKILL）, `$BB/.agents/mcps/`（子模块 pin `9d198d9f`） |
+| 目录        | 角色                                                                                                                                                                                             | 证据                                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `arch/`     | Chisel/Chipyard RTL 主框架；`arch/src/main/scala/framework/` = balldomain(Blink/BBus/RS)/memdomain(SRAM bank)/frontend/system；`arch/sims/{base,verilator,p2e,firesim,scu}/` = 各仿真后端 Config | `$BB/arch/src/main/scala/framework/balldomain/blink/blink.scala`                                         |
+| `compiler/` | 薄壳：Buckyball dialect + Lowering pass；MLIR 本体在子模块 `compiler/thirdparty/buddy-mlir`                                                                                                      | `$BB/compiler/src/{Dialect/Buckyball,Conversion}`                                                        |
+| `bb-tests/` | 统一测试框架（workload 库 + CTest/OpTest/ModelTest，CMake 构建）                                                                                                                                 | `$BB/bb-tests/workloads/{lib,src}`                                                                       |
+| `bebop/`    | Rust 敏捷仿真框架（bemu 纯软件模拟 / verilator 节点 / p2e 上板）                                                                                                                                 | `$BB/bebop/src/nodes/{bemu,verilator,p2e}`                                                               |
+| `bbdev/`    | 开发者工具链：Python CLI + Motia(iii) workflow 后端 + **MCP server**                                                                                                                             | `$BB/bbdev/{bbdev,api,mcp}`                                                                              |
+| `examples/` | 用户设计的家：`balls/`(pin `9bb40565` 实测 15 个 ball + 一个 `common/`；初探记作 10 个)、`chips/`(toy/pebble/poly/goban/multi-rocket)、`cores/`(rocket/toy/pebble/goban/prefill/decode)          | `$BB/examples/`                                                                                          |
+| `verify/`   | UVM 验证框架子模块（VCS），含 Blink 通用 UVM 组件                                                                                                                                                | `$BB/verify/uvm/src/bb_blink_if.sv`                                                                      |
+| `docs/`     | Obsidian 文档子模块；教程在 `docs/zh/教程/`                                                                                                                                                      | 见下                                                                                                     |
+| `.agents/`  | **agent skills 与 mcps（本项目最重要的资产之一）**；上游 84a2fd85 起取代原 `.claude/`（含 `CLAUDE.md`，已删）                                                                                    | `$BB/.agents/skills/`（子模块 pin `df200963`，5 份 SKILL）, `$BB/.agents/mcps/`（子模块 pin `9d198d9f`） |
 
 文档中的设计流程表述（`$BB/docs/zh/教程/`）：
+
 - `什么是Ball & 如何写一个Ball.md:8-21`：Ball 经统一 **Blink 接口**接入；一个 ball = 测试用例 + 模拟器 Golden Model + RTL + 编译器 Pass + 验证代码。
 - `Ball的仿真，验证，评估.md:12-15`：设计流程 **spec → workload → bebop → rtl**；bemu 是 golden 互证基准（bemu 过而 RTL 不过 ⇒ RTL 问题）。
 - `端到端实现 LeNet 加速 (上).md:6`：全链 **model → profiling → spec → compiler → test case → bebop → rtl**。
@@ -89,13 +90,13 @@ config {install}                                regression {buildbitstream,check
 
 官方定位（`$BB/docs/zh/设计文档/主线架构/0.0.1/工具链/Overview.md:6`）："bbdev 是 Buckyball 的开发者工具链……**所有子工具均通过 bbdev 统一调用，开发者不需要直接接触各工具的原生接口**。CLI 面向开发者手动使用，HTTP API 主要供 Agent 调用。"即：bbdev 就是唯一工具链入口，其余全是它的底层。
 
-| 层 | 工具 | 证据 |
-|---|---|---|
-| 统一入口 | `bbdev` CLI（人）/ `buckyball-dev` MCP（agent，45 工具） | §2.2 / §2.3 |
-| bbdev 封装的流程 | compiler / workload / kernel / bebop-bemu / bebop-verilator / verilator / vcs / bebop-p2e / firesim / uvm / yosys / dc / ip（op `generate`/`replace`） | `bbdev/bbdev:31-112` |
+| 层                                          | 工具                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 证据                          |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| 统一入口                                    | `bbdev` CLI（人）/ `buckyball-dev` MCP（agent，45 工具）                                                                                                                                                                                                                                                                                                                                                                                                                                       | §2.2 / §2.3                   |
+| bbdev 封装的流程                            | compiler / workload / kernel / bebop-bemu / bebop-verilator / verilator / vcs / bebop-p2e / firesim / uvm / yosys / dc / ip（op `generate`/`replace`）                                                                                                                                                                                                                                                                                                                                         | `bbdev/bbdev:31-112`          |
 | 被 bbdev 驱动的底层（**不应直接拼接调用**） | iii+motia（workflow 引擎，`result/bin/iii`）、mill（RTL elaborate）、verilator、cargo/nextest（bebop 构建与回归）、cmake/ninja（bb-tests）、buddy-opt/buddy-translate/buddy-llc（`BUDDY_BINARY_DIR`，`sourceme.sh:35,41`）、RISC-V 三链（`riscv64-unknown-elf-*`/`riscv64-none-elf-*`/`riscv64-unknown-linux-gnu-*`，`result/bin/`）、spike/xspike、yosys、VCS/DC/PT（经宿主登录 shell 环境注入，`load_host_environment`，`bbdev/bbdev:169-181`）、firesim manager（`sourceme.sh:56` 加 PATH） | 见 `bbdev/api/steps/` 各 step |
-| 独立 CLI 但等价于被封装 | `bebop build/run {bemu,verilator,p2e}`（`$BB/bebop/README.md:13-55`）——`bbdev bebop-*` 就是它的封装；**bemu 是 bebop 的后端节点，不是独立命令** | `bebop/README.md` |
-| 旁路分析 | waveform-mcp（波形分析 MCP server，`/waveform` skill 用） | `$BB/thirdparty/waveform-mcp` |
+| 独立 CLI 但等价于被封装                     | `bebop build/run {bemu,verilator,p2e}`（`$BB/bebop/README.md:13-55`）——`bbdev bebop-*` 就是它的封装；**bemu 是 bebop 的后端节点，不是独立命令**                                                                                                                                                                                                                                                                                                                                                | `bebop/README.md`             |
+| 旁路分析                                    | waveform-mcp（波形分析 MCP server，`/waveform` skill 用）                                                                                                                                                                                                                                                                                                                                                                                                                                      | `$BB/thirdparty/waveform-mcp` |
 
 命令详细参数文档（playbook/实现 agent 的权威参考）：`$BB/docs/zh/设计文档/主线架构/0.0.1/工具链/{Overview,compiler,workload,kernel,bebop-bemu,bebop-verilator}.md`。其中 Overview.md:40-48 给出 toy 最小命令链（`compiler --build` → `workload --clean` → `workload --build '--chip toy'` → `bebop-bemu --sim` → `bebop-verilator --run`）；该文档 :43 与 :50 仍写 `--core`/旧 `chip.toml` 路径，实际 `compiler --build` 只接 `--chip`（`$BB/bbdev/bbdev:61-63`，`compiler/01_build_event.step.py:37-39` 强校验），属上游文档滞后（§9 类外部约束）。
 
@@ -120,14 +121,14 @@ config {install}                                regression {buildbitstream,check
 `verify`（构建→仿真→PMC 分析）、`waveform`；`debug` SKILL 亦已删，日志排查层由
 `ball-designer` playbook 的「如何读验证报告」一节自持。
 
-| Phase | 内容 | 关键文件/命令 |
-|---|---|---|
-| 1 需求收集 | 定 `ballId`/`funct7`/`inBW`/`outBW`，查注册表现状，确认算子语义 | core 的 balldomain TOML：`examples/cores/<core>/configs/balldomains/*.toml`（core `configs/default.toml` 的 `balldomain=` 选择） |
-| 2 实现 | 写 Blink wrapper（`HasBlink` trait + `BlinkIO`）| 模板 `examples/balls/relu/arch/src/main/scala/{ReluBall.scala,Relu.scala}`；协议定义 `arch/src/main/scala/framework/balldomain/blink/blink.scala`；**SRAM 读延迟 1 cycle**；FSM 模式 `idle→read→compute→write→complete→idle` |
-| 3 注册 | balldomain TOML 加 `ballIdMappings`/`ballISA` 行、`ballNum+1` | 注册不变量：`.agents/skills/check/SKILL.md:16-22`（7 条，第 7 条 = ball 的 ISA 头文件与 MLIR 都不得硬编码 funct7，编码由注册表生成进 `examples/cores/<core>/isa/ballISA.h`）；上游 `validate` MCP 工具实现的是覆盖前 6 条的 10 个 check 键（`bbdev/mcp/common.py:446-476`）；dsh 侧由 audit 工具覆盖 |
-| 4 ISA 宏 | ball 专属宏放 `examples/balls/<ball>/workloads/isa/<ball>.h`（宏体用 `BB_FUNC7(<MNEMONIC>)` 助记符引用，**不写 funct7 数字**） | 模板 `examples/balls/relu/workloads/isa/relu.h`；`bb-tests/workloads/lib/bbhw/isa/` 只放基础 mem/frontend 宏（6 个 `NN_*.c` 经 `isa.h:61-66` 装配）——初探记作「`bb-tests/.../isa/<funct7>_<name>.c` + 模板 `50_relu.c`」，上游实物已换 |
-| 5 CTest | C 测试 + CMake 注册 | 模板 `examples/balls/relu/workloads/ctests/relu_test.c`（`bb_mem_alloc→bb_mvin→bb_relu→bb_mvout→bb_fence`） |
-| 6 构建仿真 | 先 bemu 功能跑绿，再上 RTL | `workload --build` → `bebop-bemu --sim` → `bebop-verilator --run`；bemu 过/RTL 挂→查 RTL/时序；bemu 挂→先修语义（原写的 `/debug` 斜杠命令随 debug SKILL 一并从上游消失） |
+| Phase      | 内容                                                                                                                           | 关键文件/命令                                                                                                                                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 需求收集 | 定 `ballId`/`funct7`/`inBW`/`outBW`，查注册表现状，确认算子语义                                                                | core 的 balldomain TOML：`examples/cores/<core>/configs/balldomains/*.toml`（core `configs/default.toml` 的 `balldomain=` 选择）                                                                                                                                                                     |
+| 2 实现     | 写 Blink wrapper（`HasBlink` trait + `BlinkIO`）                                                                               | 模板 `examples/balls/relu/arch/src/main/scala/{ReluBall.scala,Relu.scala}`；协议定义 `arch/src/main/scala/framework/balldomain/blink/blink.scala`；**SRAM 读延迟 1 cycle**；FSM 模式 `idle→read→compute→write→complete→idle`                                                                         |
+| 3 注册     | balldomain TOML 加 `ballIdMappings`/`ballISA` 行、`ballNum+1`                                                                  | 注册不变量：`.agents/skills/check/SKILL.md:16-22`（7 条，第 7 条 = ball 的 ISA 头文件与 MLIR 都不得硬编码 funct7，编码由注册表生成进 `examples/cores/<core>/isa/ballISA.h`）；上游 `validate` MCP 工具实现的是覆盖前 6 条的 10 个 check 键（`bbdev/mcp/common.py:446-476`）；dsh 侧由 audit 工具覆盖 |
+| 4 ISA 宏   | ball 专属宏放 `examples/balls/<ball>/workloads/isa/<ball>.h`（宏体用 `BB_FUNC7(<MNEMONIC>)` 助记符引用，**不写 funct7 数字**） | 模板 `examples/balls/relu/workloads/isa/relu.h`；`bb-tests/workloads/lib/bbhw/isa/` 只放基础 mem/frontend 宏（6 个 `NN_*.c` 经 `isa.h:61-66` 装配）——初探记作「`bb-tests/.../isa/<funct7>_<name>.c` + 模板 `50_relu.c`」，上游实物已换                                                               |
+| 5 CTest    | C 测试 + CMake 注册                                                                                                            | 模板 `examples/balls/relu/workloads/ctests/relu_test.c`（`bb_mem_alloc→bb_mvin→bb_relu→bb_mvout→bb_fence`）                                                                                                                                                                                          |
+| 6 构建仿真 | 先 bemu 功能跑绿，再上 RTL                                                                                                     | `workload --build` → `bebop-bemu --sim` → `bebop-verilator --run`；bemu 过/RTL 挂→查 RTL/时序；bemu 挂→先修语义（原写的 `/debug` 斜杠命令随 debug SKILL 一并从上游消失）                                                                                                                             |
 
 **与框架设计者对话的对应关系**："ball 维护 ball 的 bemu、编译器和 rtl 代码"——实物正是 per-ball 的 `emu/`（`examples/balls/<name>/emu/src/lib.rs`，funct 分发 golden model）、`compiler/`（relu 有 `ReluBall.td`、lowering pass、LLVM intrinsics；transpose 另有 tile lowering 与 contract mlirtest）、`arch/`（Chisel RTL）。
 
@@ -152,14 +153,14 @@ config {install}                                regression {buildbitstream,check
 `configs/generated/chip.pb`，bemu 侧经 `chip_pb2.Chip` 读取（`api/steps/bebop/bemu/scripts/bemu_common.py:13-56`）。
 下表内 `chip.py:*` 的行号引用指向已被删除的 `api/utils/chip.py`，仅作当时的语义记录，不得当现状引用：
 
-| 字段 | 消费方 | 说明 |
-|---|---|---|
-| `[chip] name` | `chip.py:33-34` | **必须与目录名一致**，强校验 |
-| `[chip] topology` | **无程序消费**（全仓 grep 无读取） | 纯文档字段；真正生效的是 Scala 里硬编码的 TOML 路径（见 4.2） |
-| `[chip] compilerCore` | `chip.py:114-125` `resolve_chip_compiler_core` | 唯一决定 `bbdev compiler --build '--chip <chip>'` 的构建目标；指向的 core 的 `manifest.toml` 须有 `compiler` 键且目录含 CMakeLists.txt（`chip.py:84-89`） |
-| `[runtime] bemu` | `chip.py:24-46`，被 bemu/verilator 各 step 消费 | guest-ELF 仿真的 Cargo manifest 路径；**必须真实存在** |
-| `[runtime] bemuCore` / `bemuTile`（多核） | `bbdev/api/steps/bebop/bemu/scripts/bemu_common.py:14-33` | rushB core 级 bemu / tile TOML；`bemuTile` 存在时走 `--tile/--elf` 多核驱动（`02_sim_event.step.py:222-226`） |
-| `[runtime] kernel/workloads/regression` | **无程序消费** | 路径分别硬编码在 `kernel/01_build_event.step.py:104`、`bb-tests/workloads/src/CTest/CMakeLists.txt:4-5`、`bebop/regression.py:17-20` |
+| 字段                                      | 消费方                                                    | 说明                                                                                                                                                      |
+| ----------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[chip] name`                             | `chip.py:33-34`                                           | **必须与目录名一致**，强校验                                                                                                                              |
+| `[chip] topology`                         | **无程序消费**（全仓 grep 无读取）                        | 纯文档字段；真正生效的是 Scala 里硬编码的 TOML 路径（见 4.2）                                                                                             |
+| `[chip] compilerCore`                     | `chip.py:114-125` `resolve_chip_compiler_core`            | 唯一决定 `bbdev compiler --build '--chip <chip>'` 的构建目标；指向的 core 的 `manifest.toml` 须有 `compiler` 键且目录含 CMakeLists.txt（`chip.py:84-89`） |
+| `[runtime] bemu`                          | `chip.py:24-46`，被 bemu/verilator 各 step 消费           | guest-ELF 仿真的 Cargo manifest 路径；**必须真实存在**                                                                                                    |
+| `[runtime] bemuCore` / `bemuTile`（多核） | `bbdev/api/steps/bebop/bemu/scripts/bemu_common.py:14-33` | rushB core 级 bemu / tile TOML；`bemuTile` 存在时走 `--tile/--elf` 多核驱动（`02_sim_event.step.py:222-226`）                                             |
+| `[runtime] kernel/workloads/regression`   | **无程序消费**                                            | 路径分别硬编码在 `kernel/01_build_event.step.py:104`、`bb-tests/workloads/src/CTest/CMakeLists.txt:4-5`、`bebop/regression.py:17-20`                      |
 
 实例：`examples/chips/toy/configs/chip.toml`（单核）与 `examples/chips/poly/configs/chip.toml`（异构多核）——两者同一新 schema。
 
@@ -214,6 +215,7 @@ runner 侧 stage×layer 命令映射与 verilator 前置序列同源自 check.ya
 ### 4.7 「单核不足→宣布构建失败」的证据链
 
 仓库**没有**专门的单核充分性判据工具。chip designer 可引用的事实链：
+
 - PMCTRACE：`bbdev bebop-verilator --sim '--binary … --pmctrace …'`（RTL 侧 DPI 产生，`arch/src/main/scala/framework/balldomain/bbus/pmc/PMCTraceDPI.scala`），每 ball 每命令 elapsed cycles。
 - bemu 跑模型 → perfetto trace：`buddy-buckyball-<model>-perfetto` target（`bbdev/api/steps/bebop/bemu/02_sim_event.step.py:29-31,262-292`；实现 `bb-tests/workloads/src/ModelTest/e2e/framework/trace/perfetto.py:234`）。
 - PPA：`bbdev dc --area/--power`（chip 的 `tapeout/config.toml` 契约）或 `bbdev yosys --run`。
@@ -398,20 +400,20 @@ verify-runner 插件会话完成（《探索文档》§7），本插件的交付
    `result: ACCEPT | REQUIRES FIX`。检查项（依据《探索文档》§4/§9）：
    a. `examples/chips/<chip>/chip.toml` 存在，`[chip].name == <chip>`；
    b. `compilerCore` 指向的 `examples/cores/<core>/` 存在，其 manifest.toml 有 compiler 键
-      且对应目录含 CMakeLists.txt；
+   且对应目录含 CMakeLists.txt；
    c. `[runtime].bemu` 指向的 Cargo.toml 存在；
    d. `configs/`：topology 指向的顶层 TOML 存在，`nTiles == tiles 条目数`，每个 include
-      的 tile 文件存在，tile 内 [[cores]]/coreTemplate 的 include 指向存在的 core.toml；
+   的 tile 文件存在，tile 内 [[cores]]/coreTemplate 的 include 指向存在的 core.toml；
    e. `arch/src/main/scala/CustomConfigs.scala` 存在且含 `WithBuckyballTiles` 且其中 TOML
-      路径与 topology 一致；
+   路径与 topology 一致；
    f. `sims/verilator/TargetConfigs.scala` 定义 `Buckyball<Chip>VerilatorConfig`、
-      `sims/p2e/TargetConfigs.scala` 定义 `P2E<Chip>Config`，且两类名在全部
-      examples/chips/*/arch 下全局唯一；
+   `sims/p2e/TargetConfigs.scala` 定义 `P2E<Chip>Config`，且两类名在全部
+   examples/chips/*/arch 下全局唯一；
    g. `workloads/CMakeLists.txt` 存在且定义 `chip-workloads-build` target；
    h. `regression/batch/{bemu,verilator,p2e}/workloads-{elf,pk}.toml` 存在、
-      `[workloads].tests` 非空、stem 符合 `{chip}-{ctest_target}-ctest-{stem}[-baremetal|-linux]`
-      实物命名（`bb-tests/workloads/src/CTest/CMakeLists.txt:140`；旧 `{chip}_*-{linux,singlecore-baremetal,
-      multicore-baremetal}` 形已随 1ce941be 失效，见 §2.4）；
+   `[workloads].tests` 非空、stem 符合 `{chip}-{ctest_target}-ctest-{stem}[-baremetal|-linux]`
+   实物命名（`bb-tests/workloads/src/CTest/CMakeLists.txt:140`；旧 `{chip}_*-{linux,singlecore-baremetal,
+   multicore-baremetal}` 形已随 1ce941be 失效，见 §2.4）；
    i. 多核（chip.toml 含 bemuTile）时追加：`emu/Cargo.toml` 与 `emu/src/main.rs` 存在。
 
    **【a–i 为 2026-08-29 派发原文，检查面已随上游 schema 重构换代】**a/b/c/d/i 五条依赖的
@@ -466,7 +468,7 @@ verify-runner 插件会话完成（《探索文档》§7），本插件的交付
 - 功能自验（不得对 buckyball 仓库产生副作用）：
   a. `buckyball_chip_index`（repoPath=$BB）至少列出 toy/pebble/poly/goban/multi-rocket；
   b. `buckyball_chip_audit({chip:"toy"})` 输出 ACCEPT（若 toy 实测有缺项，以实测为准并在
-     报告中说明）；`buckyball_chip_audit({chip:"does-not-exist"})` 输出 REQUIRES FIX。
+  报告中说明）；`buckyball_chip_audit({chip:"does-not-exist"})` 输出 REQUIRES FIX。
 - 交付报告：文件清单、build 结果、两条自验输出摘要、遇到的与《探索文档》不符之处。
 
 ## Non-goals
@@ -518,7 +520,7 @@ CLI 的薄封装：不允许出现任何裸 verilator/mill/cmake 调用。本插
 3. `tsconfig.json` / `tsdown.config.ts`：照抄（不用 undici 则去掉 noExternal/alias）。
 4. `src/index.ts`：命名导出 `name = 'tool-verify-runner'`、`inject = ['tools', 'systemPrompt']`、
    schemastery `Config = z.object({ repoPath: z.string(), taskDir: z.string().optional(),
-   bbdevRunner: z.string().optional() })`（`bbdevRunner` 仅供自验注入 stub，默认自动探测）、
+bbdevRunner: z.string().optional() })`（`bbdevRunner` 仅供自验注入 stub，默认自动探测）、
    `apply(ctx, config)` 中
    `ctx.systemPrompt.section({ name: 'buckyball:verify-runner', order: 62, text: playbookText(config.repoPath) })`
    （workload 占 60、chip-designer 占 61）+ 注册下述全部工具。
@@ -534,6 +536,7 @@ CLI 的薄封装：不允许出现任何裸 verilator/mill/cmake 调用。本插
 ## 执行工具规格（bbdev 薄封装，核心）
 
 共享实现（`src/tools/bbdev-common.ts`）：
+
 - **命令解析**：`spawn(bbdev 可执行文件, [command, '--'+operation, argsString])`，
   `shell: false`、`detached: true`、`cwd: repoPath`。argsString 作为一个 argv 元素整体传
   （bbdev 内部 shlex 解析；拆开传会报错，见《探索文档》§2.6/§2.2）。**禁止字符串拼接进 shell**。
@@ -558,6 +561,7 @@ CLI 的薄封装：不允许出现任何裸 verilator/mill/cmake 调用。本插
   终态，《探索文档》§2.2）。
 
 工具：
+
 1. `buckyball_bbdev_submit({ command, operation, args })`：校验白名单 → spawn → 立即返回
    `{ taskId, logPath, pid }`。
 2. `buckyball_bbdev_status({ taskId, tailLines? = 50 })`：返回
@@ -706,6 +710,7 @@ MCP client 桥；修改 buckyball 仓库任何源码（仅交付 `bb-verify.yml`
 返工核验（全部通过，2026-08-29 复跑）——**下列 selftest 套件已于 2026-09-03 在 994a78f**
 （`chore: drop the selftest suites`，用户裁决「验证流程过度防御」）**整体删除，本段仅作
 历史实录**；现行口径：**验收 = `pnpm build` 绿 + 自然 E2E 暴露**，不再要求脚本级自验。
+
 - chip-designer：`pnpm build` ✓；`selftest-cordis-load`（真实 cordis 加载，缺 repoPath 正确
   抛 ValidationError）✓；`selftest-toml-fixtures`（toml-mini 边界）✓；`selftest-audit-sweep`
   （toy ACCEPT / multi-rocket strict=REQUIRES FIX / strict=false=ACCEPT+单 WARN /
@@ -745,18 +750,18 @@ dsh 侧自持」记，保留初探原文是为了记账当时的结论来源。�
 
 ### 14.2 一个 ball 的最小完备文件集（relu 实测）
 
-| 文件 | 作用与要点 |
-|---|---|
-| `arch/src/main/scala/<Name>Ball.scala` | Blink wrapper：`@instantiable class XBall(b: GlobalConfig) extends Module with HasBlink`；`io = IO(new BlinkIO(b, inBW, outBW))`；inBW/outBW 从 `b.ballDomain.ballIdMappings` 按 ballName 查（`ReluBall.scala:12-17`）；不接 cmdReq/cmdResp/bankRead/bankWrite/status 以外的口时用 tieOff（`subRobReq`、`MmioRead`，`:30-32`） |
-| 计算单元 scala（如 `Relu.scala`） | 真正的流水/FSM 逻辑 |
-| `configs/default.toml` | `[ball]` 参数表 |
-| `configs/<Name>BallParam.scala` | TOML→case class loader（**非 relu 项**——relu 只有 `default.toml`；带参数加载器的先例：`gemmini/`、`transpose/`、`smatmul/` 等 7 个 ball） |
-| `emu/src/lib.rs` | `BALL_CLASS` 常量（与注册表 `ballClass` 字符串一致）+ 按 funct 分发，`execute_known`/`cycles_after_issue` 返回 `Option`（`relu/emu/src/lib.rs:8` 的 `BALL_CLASS`，`execute_known` 起 `:10`） |
-| `emu/src/<funct7>_<ball>.rs` | `BallInstruction` impl：`exec`（**fail-hard**：非法 bank/未分配/越界/不支持 layout 一律 `panic!`，`50_relu.rs:8-51`）+ `latency`（`:52`）。**文件里没有 funct7 常量**——文件名前缀只是历史约定，funct7 数值住在注册表的 `ballISA` 行里，`lib.rs` 按 mnemonic 分发（check 第 7 条禁令） |
-| `workloads/ctests/<name>_test.c` | `bb_mem_alloc→bb_mvin→bb_op→bb_mvout→bb_fence`→与软件 expected 比较→打印 PASSED/FAILED（`relu_test.c:34-57`） |
-| `workloads/ctests/CMakeLists.txt` | 一行 `add_buckyball_ctests(<name>_test.c)` |
+| 文件                                           | 作用与要点                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `arch/src/main/scala/<Name>Ball.scala`         | Blink wrapper：`@instantiable class XBall(b: GlobalConfig) extends Module with HasBlink`；`io = IO(new BlinkIO(b, inBW, outBW))`；inBW/outBW 从 `b.ballDomain.ballIdMappings` 按 ballName 查（`ReluBall.scala:12-17`）；不接 cmdReq/cmdResp/bankRead/bankWrite/status 以外的口时用 tieOff（`subRobReq`、`MmioRead`，`:30-32`）                                                                        |
+| 计算单元 scala（如 `Relu.scala`）              | 真正的流水/FSM 逻辑                                                                                                                                                                                                                                                                                                                                                                                   |
+| `configs/default.toml`                         | `[ball]` 参数表                                                                                                                                                                                                                                                                                                                                                                                       |
+| `configs/<Name>BallParam.scala`                | TOML→case class loader（**非 relu 项**——relu 只有 `default.toml`；带参数加载器的先例：`gemmini/`、`transpose/`、`smatmul/` 等 7 个 ball）                                                                                                                                                                                                                                                             |
+| `emu/src/lib.rs`                               | `BALL_CLASS` 常量（与注册表 `ballClass` 字符串一致）+ 按 funct 分发，`execute_known`/`cycles_after_issue` 返回 `Option`（`relu/emu/src/lib.rs:8` 的 `BALL_CLASS`，`execute_known` 起 `:10`）                                                                                                                                                                                                          |
+| `emu/src/<funct7>_<ball>.rs`                   | `BallInstruction` impl：`exec`（**fail-hard**：非法 bank/未分配/越界/不支持 layout 一律 `panic!`，`50_relu.rs:8-51`）+ `latency`（`:52`）。**文件里没有 funct7 常量**——文件名前缀只是历史约定，funct7 数值住在注册表的 `ballISA` 行里，`lib.rs` 按 mnemonic 分发（check 第 7 条禁令）                                                                                                                 |
+| `workloads/ctests/<name>_test.c`               | `bb_mem_alloc→bb_mvin→bb_op→bb_mvout→bb_fence`→与软件 expected 比较→打印 PASSED/FAILED（`relu_test.c:34-57`）                                                                                                                                                                                                                                                                                         |
+| `workloads/ctests/CMakeLists.txt`              | 一行 `add_buckyball_ctests(<name>_test.c)`                                                                                                                                                                                                                                                                                                                                                            |
 | `examples/balls/<ball>/workloads/isa/<ball>.h` | ISA C 宏（`BUCKYBALL_INSTRUCTION_R_R`）；funct7 一律写 `BB_FUNC7(<MNEMONIC>)` 助记符引用，数值由注册表 ballISA 行生成进 `examples/cores/<core>/isa/ballISA.h`——**头文件里不写 funct7 数字**（check 第 7 条）。`bb-tests/workloads/lib/bbhw/isa/` 只放基础 mem/frontend 宏（6 个 `NN_*.c` 经 `isa.h:61-66` 装配）。初探记作「`bb-tests/.../isa/<funct7>_<name>.c` + include 进 `isa.h`」，上游实物已换 |
-| 最小 `compiler/`（relu 也有，§3「Ball 模板」） | **必做两件**：`Dialect/Buckyball/<Name>Ball.td`（恰一个）+ `Dialect/Buckyball/Transforms/LegalizeForLLVMExport.cpp`——`pb_to_target_registry._ball_compilers` 缺一即终止构建。**可选追加**：`Conversion/LowerBuckyball/*.cpp`、`Conversion/LowerTileToBuckyball/*.cpp`、`Backend/include/IntrinsicsRISCV<Name>Ball.td`（relu 六件全量，gemmini/trace 只有必做两件） |
+| 最小 `compiler/`（relu 也有，§3「Ball 模板」） | **必做两件**：`Dialect/Buckyball/<Name>Ball.td`（恰一个）+ `Dialect/Buckyball/Transforms/LegalizeForLLVMExport.cpp`——`pb_to_target_registry._ball_compilers` 缺一即终止构建。**可选追加**：`Conversion/LowerBuckyball/*.cpp`、`Conversion/LowerTileToBuckyball/*.cpp`、`Backend/include/IntrinsicsRISCV<Name>Ball.td`（relu 六件全量，gemmini/trace 只有必做两件）                                    |
 
 完整形态（transpose 实测；初探记作「matrix 级追加」，上游无 matrix ball）追加：
 `compiler/src/Conversion/{LowerBuckyball,LowerTileToBuckyball}` lowering
@@ -826,10 +831,11 @@ ISA C 宏（基础层 `bb-tests/workloads/lib/bbhw/isa/`，ball 层
 构建期生成的分发链：`bbdev config --install` → `configs/generated/bemu/dispatch.rs` →
 bemu build.rs → `chip.rs` `include!`，§14.4）→ compiler（ball `compiler/` 由注册表经
 `pb_to_target_registry._ball_compilers` 装配进 buddy-mlir，§14.4 之 5）→ RTL（ball `arch/`
-+ core balldomain 注册）→ 验证（bemu→verilator→UVM）。
-对 ctest-only 流程编译器环节非必需，但最小 compiler 集（一个 dialect `*.td` +
-`LegalizeForLLVMExport.cpp`）是**构建期硬检查**（`_ball_compilers` 缺一即 `_die`），
-`Conversion/` 与 `Backend/include/Intrinsics*.td` 才是可选追加（§14.4 之 5、§15 阶段 4 必做项）。
+
+- core balldomain 注册）→ 验证（bemu→verilator→UVM）。
+  对 ctest-only 流程编译器环节非必需，但最小 compiler 集（一个 dialect `*.td` +
+  `LegalizeForLLVMExport.cpp`）是**构建期硬检查**（`_ball_compilers` 缺一即 `_die`），
+  `Conversion/` 与 `Backend/include/Intrinsics*.td` 才是可选追加（§14.4 之 5、§15 阶段 4 必做项）。
 
 ### 14.8 core designer 是否单列：**否**
 
@@ -847,7 +853,7 @@ bemu build.rs → `chip.rs` `include!`，§14.4）→ compiler（ball `compiler/
 
 以下 prompt 可直接派发给实现 agent（自包含，无需本会话上下文）：
 
-````markdown
+```markdown
 # 任务：在 dsh-plugin 仓库新建 ball-designer cordis 插件（瘦身版：只读工具 + playbook + gh 交付）
 
 在 /home/ROXY/code/bb_work/dsh-plugin 下新建 `ball-designer/` 目录，实现 cordis 插件
@@ -860,13 +866,14 @@ bemu build.rs → `chip.rs` `include!`，§14.4）→ compiler（ball `compiler/
 `src/tools/toml-mini.ts` 与 `fs-util.ts`（不抽公共包、不加依赖）。**
 
 领域事实已全部探明，必读：
+
 - /home/ROXY/code/bb_work/dsh-plugin/docs/buckyball-design-exploration.md（下称《探索文档》）：
   §3 ball 流程、§9 上游缺陷与外部约束、**§14 ball 深挖结论**（文件集/编码约束/集成点/判据，是本任务
   的主要规格来源）、§13 决策记录（audit 的 strict 先例）。
 - $BB/.agents/skills/{ball-align,check,chip-designer,verify,waveform}/SKILL.md（buckyball 原生流程
   定义，5 份；原文点名的 ball / debug 两份上游已删，见 §14.1；
   $BB = buckyball 仓库，路径由 config `repoPath` 给出，典型值 /home/ROXY/code/bb_work/buckyball）。
-不要重新探索 buckyball 仓库；个别细节以实物文件为准。
+  不要重新探索 buckyball 仓库；个别细节以实物文件为准。
 
 ## 插件形态（瘦身版，架构已定，不得偏离）
 
@@ -909,25 +916,25 @@ bemu build.rs → `chip.rs` `include!`，§14.4）→ compiler（ball `compiler/
    `result: ACCEPT | REQUIRES FIX`（ball 或 core 目录缺失 → REQUIRES FIX 而非报错）。
    检查项（依据《探索文档》§14.2/§14.4）：
    a. `examples/balls/<ball>/` 工件齐全：arch wrapper scala（含 `HasBlink` 与按 ballName
-      查 inBW/outBW 的模式）、`configs/default.toml` + `*Param.scala`、`emu/src/lib.rs`
-      + 每条 funct7 对应的 `<funct7>_<ball>.rs`、`workloads/ctests/*.c` + CMakeLists 中
-      `add_buckyball_ctests` 注册；
-   b. `examples/balls/<ball>/workloads/isa/<ball>.h` 存在、宏体用 `BB_FUNC7(<MNEMONIC>)` 助记符
-      引用——**不比 funct7 数值与文件名前缀**（该形态已过期，见 §14.2/§14.3）；
-   c. 目标 core 的 balldomain TOML：7 条注册不变量（`check/SKILL.md:16-22`）+ 该 ball 的
-      ballIdMappings/ballISA 行存在、`ballClass` 与 emu `BALL_CLASS` 字符串一致、
-      `config=` 相对路径存在、**funct7 enable 位 [6:4] 与 inBW/outBW 语义一致**
-      （001=1rd/010=1wr/011=1rd+1wr/100=2rd+1wr）；
-   d. **（本条已废止）**core 侧没有 `emu/src/chip.rs` 可查——分发链由 `bbdev config --install`
-      构建期生成（§14.4 之 3），audit 改查 ball 侧 `emu/src/lib.rs` 的 `BALL_CLASS` +
-      `execute_known`/`cycles_after_issue` 三符号齐（可被生成链接入）；
-   e. **无条件**（不再「若 ball 有 compiler/」）：查 `pb_to_target_registry._ball_compilers` 的两件
-      必做项（`Dialect/Buckyball/` 恰一个 `*.td` + `Transforms/LegalizeForLLVMExport.cpp`）；
-      core `*_BALL_COMPILER_DIALECT_DIRS` 不作判据（§14.4 之 5）；
-   f. 目标 chip（由 core 反查或参数给出）的 `regression/batch/bemu/workloads-{elf,pk}.toml`
-      含该 ball ctest 的 binary stem（命名 `{chip}-{design}-ctest-{stem}[-baremetal|-linux]`，
-      《探索文档》§2.4；旧 `{chip}_{stem}-*` 形已证伪）；MLIRTest 另查
-      `{chip}-{design}-mlirtest-{bank|ball}_{name}-baremetal`。
+   查 inBW/outBW 的模式）、`configs/default.toml` + `*Param.scala`、`emu/src/lib.rs`
+   - 每条 funct7 对应的 `<funct7>_<ball>.rs`、`workloads/ctests/*.c` + CMakeLists 中
+     `add_buckyball_ctests` 注册；
+     b. `examples/balls/<ball>/workloads/isa/<ball>.h` 存在、宏体用 `BB_FUNC7(<MNEMONIC>)` 助记符
+     引用——**不比 funct7 数值与文件名前缀**（该形态已过期，见 §14.2/§14.3）；
+     c. 目标 core 的 balldomain TOML：7 条注册不变量（`check/SKILL.md:16-22`）+ 该 ball 的
+     ballIdMappings/ballISA 行存在、`ballClass` 与 emu `BALL_CLASS` 字符串一致、
+     `config=` 相对路径存在、**funct7 enable 位 [6:4] 与 inBW/outBW 语义一致**
+     （001=1rd/010=1wr/011=1rd+1wr/100=2rd+1wr）；
+     d. **（本条已废止）**core 侧没有 `emu/src/chip.rs` 可查——分发链由 `bbdev config --install`
+     构建期生成（§14.4 之 3），audit 改查 ball 侧 `emu/src/lib.rs` 的 `BALL_CLASS` +
+     `execute_known`/`cycles_after_issue` 三符号齐（可被生成链接入）；
+     e. **无条件**（不再「若 ball 有 compiler/」）：查 `pb_to_target_registry._ball_compilers` 的两件
+     必做项（`Dialect/Buckyball/` 恰一个 `*.td` + `Transforms/LegalizeForLLVMExport.cpp`）；
+     core `*_BALL_COMPILER_DIALECT_DIRS` 不作判据（§14.4 之 5）；
+     f. 目标 chip（由 core 反查或参数给出）的 `regression/batch/bemu/workloads-{elf,pk}.toml`
+     含该 ball ctest 的 binary stem（命名 `{chip}-{design}-ctest-{stem}[-baremetal|-linux]`，
+     《探索文档》§2.4；旧 `{chip}_{stem}-*` 形已证伪）；MLIRTest 另查
+     `{chip}-{design}-mlirtest-{bank|ball}_{name}-baremetal`。
 
    **【以上 a–f 为 2026-08-29 派发原文；现行检查项以 `ball-designer/src/tools/ball-audit.ts`
    的工具描述为准】**实际项 id = `ball-artifacts` / `isa-macro` / `core-registry` /
@@ -946,7 +953,7 @@ $BB/arch/src/main/scala/framework/ 主线，不动 chip 骨架文件）。阶段
   **契约未定不写代码**（ball-align Phase 0）。
 - 阶段 1 C 测试先行：ISA 宏（`examples/balls/<ball>/workloads/isa/<ball>.h`，
   `BB_FUNC7(<MNEMONIC>)` 形态，不写 funct7 数字；原文写作 `bb-tests/workloads/lib/bbhw/isa/<funct7>_<ball>.c`
-  + isa.h include，该形态已过期，见 §14.2/§14.3）+ ctest（`examples/balls/<ball>/workloads/ctests/`，模板 relu）。gold = ctest 语义。
+  - isa.h include，该形态已过期，见 §14.2/§14.3）+ ctest（`examples/balls/<ball>/workloads/ctests/`，模板 relu）。gold = ctest 语义。
 - 阶段 2 bemu golden model：`emu/src/lib.rs`（BALL_CLASS + funct 分发）+
   `<funct7>_<ball>.rs`（exec fail-hard panic 表 + latency）。core 侧无 `chip.rs` 接线可改——
   分发链由 `bbdev config --install` 构建期生成（§14.4 之 3；原文的「core `chip.rs` 两处分发链接入」
@@ -1006,15 +1013,15 @@ $BB/arch/src/main/scala/framework/ 主线，不动 chip 骨架文件）。阶段
   现行验收口径 = `pnpm build` 绿 + 自然 E2E 暴露**（各线 selftest 套件已全删于 2026-09-03 994a78f，
   脚本级自验不再是交付前置），且下述断言按 pin `9bb40565` 实物更正：
   a. `buckyball_ball_index` 至少列出 15 个现有 ball（`examples/balls/` 下 15 个 ball + `common/`），
-     且 relu / transpose 的工件清单正确（relu 有最小 compiler/；transpose 有 verify/ 与
-     `workloads/mlir_tests/{bank,ball}/`）——原文点名的 matrix ball 上游已无实物；
+  且 relu / transpose 的工件清单正确（relu 有最小 compiler/；transpose 有 verify/ 与
+  `workloads/mlir_tests/{bank,ball}/`）——原文点名的 matrix ball 上游已无实物；
   b. `buckyball_isa_occupancy` 标出 funct7 49（pebble TRANSPOSE，enable=011）与 65
-     （pebble SMATMUL_OS，enable=100）已占用且解码正确——原文的 50（RELU）/ 64（MATMUL_WARP16）
-     两例已失效：relu ball 现未挂任何 core（50 为 pebble MAXPOOL），MATMUL_WARP16 上游零命中
-     （64 为 decode VECMAT16），见 §14.3；
+  （pebble SMATMUL_OS，enable=100）已占用且解码正确——原文的 50（RELU）/ 64（MATMUL_WARP16）
+  两例已失效：relu ball 现未挂任何 core（50 为 pebble MAXPOOL），MATMUL_WARP16 上游零命中
+  （64 为 decode VECMAT16），见 §14.3；
   c. `buckyball_ball_audit({ball:"relu", core:"toy"})` → 现判 REQUIRES FIX（relu 未进 toy 的
-     balldomain 注册表，`core-registry` 项即不通过）；`buckyball_ball_audit({ball:"ghost",
-     core:"toy"})` → REQUIRES FIX；
+  balldomain 注册表，`core-registry` 项即不通过）；`buckyball_ball_audit({ball:"ghost",
+   core:"toy"})` → REQUIRES FIX；
   d. 为 §15 检查项 a–f 各构造负面 fixture（tmpdir 里的最小假仓库），验证不误报/不漏报。
 - 交付报告：文件清单、build 结果、四条自验输出摘要、与《探索文档》/原生 SKILL.md
   不符之处。
@@ -1025,7 +1032,7 @@ $BB/arch/src/main/scala/framework/ 主线，不动 chip 骨架文件）。阶段
 （chip.toml/configs/scala——ball 的 core 集成点与回归 TOML 除外，见 §14.4）；core
 designer（裁决不单列，《探索文档》§14.8）；多 agent 编排；MCP client 桥；修改 buckyball
 仓库任何文件。
-````
+```
 
 ---
 
@@ -1044,14 +1051,14 @@ coding 插件工作线。
   `round:`；**缺显式 `chip:` 行** → 小修（派发 Prompt A）。
 - `packages/ball-designer/`：模板已含 `stage: ball` + `phase: c-bemu|rtl`；chip 只隐含在 stem 命名
   （当时写作 `<chip>_<stem>-singlecore-baremetal`，该形后证伪——实物为 `<chip>-<ctest_target>-ctest-<stem>
-  -baremetal`，见 §2.4 与《分阶段交付》§2.3 schema；结论不变：chip 隐含在 stem 首段）里 → **补显式 `chip:` 行** + playbook 注明必填
+-baremetal`，见 §2.4 与《分阶段交付》§2.3 schema；结论不变：chip 隐含在 stem 首段）里 → **补显式 `chip:` 行** + playbook 注明必填
   （证据清单必须显式声明目标 chip；缺省猜 toy 的 CI 降级路径已随 chip 必填化废除）（派发 Prompt B）。
 - `packages/workload-integration/`：交付环节（HANDOFF.md + `gh pr create`）**完全没有证据清单**，而
   契约 stage 枚举含 workload、merge 层语义依赖目标 chip → **补最小清单块**：
   `stage: workload` / `chip: <目标 chip>`（必填——证据清单必须显式声明目标 chip，确为
   toy 就显式写 toy；缺省猜 toy 的 CI 降级路径已随 chip 必填化废除）/ 改动文件逐条（模型目录 +
   三处注册点）/ 预期测试（`workload --build '--chip <chip>'` → `bebop-bemu --batch
-  '--chip <chip> --test elf-tests'`）/ workload_audit 输出摘要（派发 Prompt C）。该插件无
+'--chip <chip> --test elf-tests'`）/ workload_audit 输出摘要（派发 Prompt C）。该插件无
   selftest，验收原为 build + 报告核对；现行口径（各线 selftest 套件已全删于 2026-09-03
   994a78f）：验收 = `pnpm build` 绿 + 自然 E2E 暴露。
 - core designer = **N/A**（§14.8 裁决不单列）。契约缺口记录：`examples/cores/` 不在
@@ -1271,7 +1278,7 @@ bootstrap 缓存了 org URL），不加 sync 则统一后 CI 仍去旧 URL 拉�
   已吸收（prompt.ts:147/184 明写「交付必做项」+ pb_to_target_registry，audit (e)
   unconditional；会话首轮即带全 5 件套，gelu 确定性失败点未重演）；② audit (e)
   路径 — 已吸收（当时的形态：`ball-audit.ts` 查 `examples/cores/<core>/compiler/src/
-  CMakeLists.txt` 的 `<CORE>_BALL_COMPILER_DIALECT_DIRS`，真实文件+真实变量名）。
+CMakeLists.txt` 的 `<CORE>_BALL_COMPILER_DIALECT_DIRS`，真实文件+真实变量名）。
   **〔该接线后于 2026-09-06 再更正〕**现行 `compiler-integration` 项不再以 core 的
   `*_BALL_COMPILER_DIALECT_DIRS` 为判据（该变量现为空集），改按注册表驱动的上游硬检查
   `pb_to_target_registry._ball_compilers` 判 ball 侧两件必做项，见 `ball-audit.ts:1093-1096`

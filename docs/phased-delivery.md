@@ -54,6 +54,7 @@ ball/chip designer 是"无执行工具"的 coding 节点（《探索文档》§7
 （PR 评论 `VERDICT: PASS`）后 `gh pr ready`。
 
 **理由**：
+
 1. **轮次历史天然累积**：verify-runner 的结论以 PR 评论回流（《探索文档》§7.1），同 PR
    的评论线程就是完整的轮次历史；integrate 轮的前置校验（查 slices 轮 PASS）也靠它。
    多 PR 会把历史碎片化，跨 PR 引用脆弱。
@@ -68,6 +69,7 @@ ball/chip designer 是"无执行工具"的 coding 节点（《探索文档》§7
 ### 2.2 每轮最小测试（Q2）
 
 **实测的粒度事实**（2026-08-30 查证，file:line 详见 §6.1）：
+
 - `bebop-bemu --sim '--chip <c> --binary <stem>'`：单 ELF，分钟级，`--binary` 接受裸文件
   名、自动在 build/output 树搜索（`02_sim_event.step.py:67-84`）——**单测最小粒度**。
 - `bebop-bemu --batch`：无单测过滤。bbdev API 只收 `chip/test/clean-before/rushB`
@@ -99,15 +101,15 @@ ball/chip designer 是"无执行工具"的 coding 节点（《探索文档》§7
 （带 models），白名单外由 validate-manifest.mjs 直接 PRE-FAIL，故本表的 skeleton / slices /
 integrate / rtl 行里不会出现 probe 步骤）：
 
-| stage | phase | merge 层轮内集 | 预期反馈 |
-|---|---|---|---|
-| ball | `c-bemu` | （`compilerTouched=true` 时**前置 config install → compiler build**——相位清单与判定粒度的规范文本见本文消费规则第 4 条）→ workload build（热树增量）→ 对清单列出的**每个 ctest stem** 逐个 bemu sim（清单为该 stem 声明了 `probe:` 时改走 probe 成对步骤） | 分钟级；回答"C 语义 + bemu golden model 对不对"（+ compilerTouched 轮：编译器构建本身） |
-| ball | `rtl` | verilator clean/verilog/build（build marker 缺失/失配时必跑；config 由 chip 驱动内部推导）→ 逐 stem verilator sim（`--no-wave`；清单 `perf: <stem>` 指向的 stem 追加 `--pmctrace`，报告消费 `{"type":"pmctrace"}` 的 elapsed avg/max/min 与调用次数） | 分钟~小时级（首建）；回答"RTL 对不对"（perf 轮的**性能仪器 = pmc**：本轮自产 `pmc-evidence: <stem> calls=… elapsed_avg=… elapsed_max=… elapsed_min=…` 行，对账只对 `elapsed_avg` 做，**不产也不对照** `probe-evidence` 的 cycles——跨仪器相减禁止） |
-| chip | `skeleton` | config install → compiler build → workload build → **单个冒烟 stem** bemu sim（清单指定） | 分钟级；回答"chip 构建链活不活" |
-| chip | `slices` | 按清单 slice stem 序列逐个 bemu sim；**首败即停** | 分钟级 × slice 数；回答"每个 slice 对不对" |
-| chip | `integrate` | `[slices-gate]` 注入 found=false 时本轮先自带补跑 slices 序列（首败即停）→ bemu elf 批（E2E 全批，此处全批是验收本体） | 12~31min |
-| chip | `bind` | 按清单逐模型 workload build `--model <m>` → 模型 stem 按 **probe 轮**执行（`--pk` 必带的上游依据、stem 取法与 probe 预算细则 = prompt.ts「chip/bind」条，此处不复制；probe 轮完整程序事实源 = prompt.ts「probe 轮（性能探针）」）。写集横跨 bbdev/e2e 子仓，多 submodule PR 单独交付（不混入同 PR 轮次） | 分钟级 × 模型数（budget 截断）；回答"(chip, model) 绑定通路通不通" |
-| 任意 | 无 phase | v1 全批验收基线（合法声明形态，仅成本更高，结论注明；chip 前置 config install → compiler build，workload 前紧跟 workload clean） | 现状 6~31min |
+| stage | phase       | merge 层轮内集                                                                                                                                                                                                                                                                                           | 预期反馈                                                                                                                                                                                                                                           |
+| ----- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ball  | `c-bemu`    | （`compilerTouched=true` 时**前置 config install → compiler build**——相位清单与判定粒度的规范文本见本文消费规则第 4 条）→ workload build（热树增量）→ 对清单列出的**每个 ctest stem** 逐个 bemu sim（清单为该 stem 声明了 `probe:` 时改走 probe 成对步骤）                                               | 分钟级；回答"C 语义 + bemu golden model 对不对"（+ compilerTouched 轮：编译器构建本身）                                                                                                                                                            |
+| ball  | `rtl`       | verilator clean/verilog/build（build marker 缺失/失配时必跑；config 由 chip 驱动内部推导）→ 逐 stem verilator sim（`--no-wave`；清单 `perf: <stem>` 指向的 stem 追加 `--pmctrace`，报告消费 `{"type":"pmctrace"}` 的 elapsed avg/max/min 与调用次数）                                                    | 分钟~小时级（首建）；回答"RTL 对不对"（perf 轮的**性能仪器 = pmc**：本轮自产 `pmc-evidence: <stem> calls=… elapsed_avg=… elapsed_max=… elapsed_min=…` 行，对账只对 `elapsed_avg` 做，**不产也不对照** `probe-evidence` 的 cycles——跨仪器相减禁止） |
+| chip  | `skeleton`  | config install → compiler build → workload build → **单个冒烟 stem** bemu sim（清单指定）                                                                                                                                                                                                                | 分钟级；回答"chip 构建链活不活"                                                                                                                                                                                                                    |
+| chip  | `slices`    | 按清单 slice stem 序列逐个 bemu sim；**首败即停**                                                                                                                                                                                                                                                        | 分钟级 × slice 数；回答"每个 slice 对不对"                                                                                                                                                                                                         |
+| chip  | `integrate` | `[slices-gate]` 注入 found=false 时本轮先自带补跑 slices 序列（首败即停）→ bemu elf 批（E2E 全批，此处全批是验收本体）                                                                                                                                                                                   | 12~31min                                                                                                                                                                                                                                           |
+| chip  | `bind`      | 按清单逐模型 workload build `--model <m>` → 模型 stem 按 **probe 轮**执行（`--pk` 必带的上游依据、stem 取法与 probe 预算细则 = prompt.ts「chip/bind」条，此处不复制；probe 轮完整程序事实源 = prompt.ts「probe 轮（性能探针）」）。写集横跨 bbdev/e2e 子仓，多 submodule PR 单独交付（不混入同 PR 轮次） | 分钟级 × 模型数（budget 截断）；回答"(chip, model) 绑定通路通不通"                                                                                                                                                                                 |
+| 任意  | 无 phase    | v1 全批验收基线（合法声明形态，仅成本更高，结论注明；chip 前置 config install → compiler build，workload 前紧跟 workload clean）                                                                                                                                                                         | 现状 6~31min                                                                                                                                                                                                                                       |
 
 `<c>` 取值 = `[manifest]` 的 chip（判定块注入、verifier 照录；取值规则的完整条文 = §2.3 消费规则
 第 5 条，此处不复制）；verilator config 名 = **该 chip `configs/chip.toml` 的
@@ -128,7 +130,7 @@ integrate / rtl 行里不会出现 probe 步骤）：
 - 9d（`baseline` + `prev-sentinel`·对照基缺失的两种形态）：baseline=true → 报告注记「本轮为 baseline」，不判 FAIL（没有对照数就不许写优化生效结论）。prev-sentinel=true（上一轮是零事件哨兵行）→ 本轮既没有对照基也不是 baseline，结论照录「上轮仪器不适用（零事件哨兵），本轮无同仪器对照基」，不得自称 baseline。
 - probe 轮 log-dir 回填（命令唯一入口的执行细则）：plan 为每个 probe stem 生成成对两步——`bebop-bemu --sim … --pk --itrace --mtrace` 与 `bebop-bemu --analysis '--chip <c> --log-dir <PROBE-LOG-DIR:<stem>> --itrace --mtrace'`。第二步的 `<PROBE-LOG-DIR:<stem>>` 是占位符：第 1 步 status 到终态（success 或 budget 到点的 cancelled）后，用 `buckyball_bbdev_probe_logdir({chip, stem, simStartedAt})` 取回本轮唯一的绝对路径，只替换该占位符后 submit——不得手工 glob、不得整条重写 analysis 命令、不得改其余参数。占位符未回填就提交、或该工具零候选／多候选歧义而抛错 → 该 stem FAIL，归因「probe log-dir 未找到」，不得猜。
 - **取证行形态（机器可读，一行一仪器）**：`probe-evidence: <stem> cycles=<span_cycles>` （probe 仪器 = c-bemu / bind / 无 phase 轮）· `probe-evidence: <stem> cycles=none (instrument-not-applicable)`（零事件哨兵行）· `probe-evidence: <chip>/<stem> cycles=<N>`（多 chip PR 的防串台形态）· `pmc-evidence: <stem> calls=<n> elapsed_avg=<x> elapsed_max=<y> elapsed_min=<z>` （pmc 仪器 = rtl 轮）。四形的行首装饰（缩进空白、`-`/`*` bullet、成对反引号）检索侧容忍，
-   键名与字段顺序不容忍；一轮只贴属于本轮仪器的那一行，跨仪器补行 = 伪造对照基；probe 仪器的数字行（含零事件哨兵行）必须在**同一份回贴**里另带一行本轮清单的 `probe: <stem> <分钟>` 声明——下一轮的 `[perf-gate]` 只从命中那条取证行的同一份回贴里读 `prev-budget`，缺这行下一轮就恒判 `unknown` = 「预算不可比」恒触发；取证行本身没有预算字段，这行补不出来也不得猜。
+  键名与字段顺序不容忍；一轮只贴属于本轮仪器的那一行，跨仪器补行 = 伪造对照基；probe 仪器的数字行（含零事件哨兵行）必须在**同一份回贴**里另带一行本轮清单的 `probe: <stem> <分钟>` 声明——下一轮的 `[perf-gate]` 只从命中那条取证行的同一份回贴里读 `prev-budget`，缺这行下一轮就恒判 `unknown` = 「预算不可比」恒触发；取证行本身没有预算字段，这行补不出来也不得猜。
 
 **性能闭环家族条款（与 prompt.ts 口径一致；本插件家族与 verify-runner 的扩展，上游无对应物）**
 （措辞分相：条款中间那句「这三段是下一轮 PR 的**应当项**」是本验证面的口径——CI 判定块不承载
@@ -270,6 +272,7 @@ probe-loop-check.mjs，判定侧规则见《分阶段验证》§2.1；verifier �
 以下规则的同编号条目与 prompt.ts「CI 判定块消费（硬约束）」口径一致（逐字措辞以注入会话的
 prompt 为准），编号 = 注入序
 （五段枚举的全文唯一 = prompt.ts 该节开头那句，此处不复制）：
+
 1. 判定块是机器产物，**直接消费，不得重新判定** stage/phase/chip/绑定；结论（PR 评论与最终回答）首段照录判定值。
 2. `[manifest]` 或 `[binding]` 段含 `PRE-FAIL` 行 → 判定块已给出终局：不提交任何 bbdev 任务，直接向 PR 回贴 `VERDICT: FAIL` + PRE-FAIL 原因，
    最终回答首行 `VERDICT: FAIL`。
@@ -292,11 +295,12 @@ prompt 为准），编号 = 注入序
 - 回贴与最终回答各含一行 `head sha: <headRefOid 原值>`（PASS 与 FAIL 两份报告都要，取本会话 pr-context.json 的 `headRefOid`，40 位十六进制，不缩写、不改大小写、不写 commit 标题）——integrate 轮的 `[slices-gate]` 靠「报告内 head sha == 当前 head」认前序 slices PASS，缺这行的报告永远进不了那次检索，等价于本轮没出过结论；这一行就是那项核对的实物。
 
 **串行语义（与 prompt.ts 口径一致）**：串行语义分两层：**同 chip 串行 = 工具级守卫**——同一 chip
-   已有运行中任务时 submit 直接抛错，先 status 取前一个任务的终态再重试；**跨 chip 互斥 = CI
-   作业级**——由 workflow 的 `concurrency` 组 + 持久化根 flock 承担（与上游
-   .github/scripts/ci_repo_lock.sh 的 concurrency+flock 双保险等价），本工具不做跨 chip 判定。
+已有运行中任务时 submit 直接抛错，先 status 取前一个任务的终态再重试；**跨 chip 互斥 = CI
+作业级**——由 workflow 的 `concurrency` 组 + 持久化根 flock 承担（与上游
+.github/scripts/ci_repo_lock.sh 的 concurrency+flock 双保险等价），本工具不做跨 chip 判定。
 
 **chip 顺序语义（slice→sharedMem→E2E）本期怎么落地**：
+
 - **证据注入在 CI，补跑决策在 verifier，全程无硬门禁**：`integrate` 轮的前序 slices 轮
   `VERDICT: PASS` 证据由 CI slices-verify.mjs 检索注入（`[slices-gate]` 段）——证据源 =
   PR 的 **comments ∪ reviews，两面都读**；命中条件是**同 phase 的 `VERDICT: PASS` 且报告内
@@ -316,11 +320,12 @@ prompt 为准），编号 = 注入序
 
 ### 2.4 成本与节流（Q4）
 
-实测基线：merge 层全批 5m55s~30m55s（fork bb-verify 历史 5 次，5m55s 为 comment-only PR
-的热树极限，常态 12~30min）；**phase 轮次实测 3m32s~9m31s**（§6.3，含固定 provision
+实测基线：merge 层全批 5m55s~~30m55s（fork bb-verify 历史 5 次，5m55s 为 comment-only PR
+的热树极限，常态 12~~30min）；**phase 轮次实测 3m32s~9m31s**（§6.3，含固定 provision
 开销 nix build + config/compiler/workload 增量），顺序拒跑轮 3m32s。complete 层首次真实跑（2026-09-01，PR #7 bind 轮）：首跑 1h5m35s FAIL（嵌套子模块环境缺口，不归因代码），修复后 **57m16s PASS**（run 33533271304；bemu pk 模型前向 ~39min 占主导，verilator 链热树合计 ~5.5min，详见 §6.5）。
 
 节流约定（全部既有机制，零 CI 改动）：
+
 1. **pull_request 自动触发 = merge 层 + phase 最小命令集**。无 phase 声明的 PR 跑 v1 全批
    验收基线（合法声明形态，成本高于 phase 轮内集，结论注明）。
 2. **complete 层只人工 dispatch**，且仅在末 phase（ball/rtl、chip/integrate；bind PR 以
@@ -335,6 +340,7 @@ prompt 为准），编号 = 注入序
 ## 3. 契约全文
 
 见 §2.2 表 + §2.3 schema/规则 + §2.4 纪律；三者共同构成本契约。playbook 落地：
+
 - coding 侧：`packages/ball-designer/src/prompt.ts`、`packages/chip-designer/src/prompt.ts`
   各追加「分阶段交付」章节（不改既有阶段定义）；
 - 验证侧（2026-09-06 判定代码化后的形态）：schema 校验与 slices 证据检索 = CI 确定性脚本
@@ -348,14 +354,14 @@ prompt 为准），编号 = 注入序
 > `packages/`，如 `packages/ball-designer/src/prompt.ts`），保留作历史，按现状阅读时请以
 > `packages/` 布局为准。
 
-| 文件 | 改动 | 性质 |
-|---|---|---|
-| `ball-designer/src/prompt.ts` | 末尾追加「分阶段交付」章节 | playbook 追加 |
-| `chip-designer/src/prompt.ts` | 末尾追加「分阶段交付」章节 | playbook 追加 |
-| `verify-runner/src/prompt.ts` | 末尾追加「分阶段轮次（phase）」章节 | playbook 追加 |
-| `verify-runner/src/tools/bbdev-*.ts` | **零改动** | 红线遵守 |
-| `verify-runner/ci/bb-verify.yml`（本地与 fork） | **零改动** | phase 全在 PR body |
-| `docs/phased-delivery.md` | 本文档（新增） | 设计 + 实测报告 |
+| 文件                                            | 改动                                | 性质               |
+| ----------------------------------------------- | ----------------------------------- | ------------------ |
+| `ball-designer/src/prompt.ts`                   | 末尾追加「分阶段交付」章节          | playbook 追加      |
+| `chip-designer/src/prompt.ts`                   | 末尾追加「分阶段交付」章节          | playbook 追加      |
+| `verify-runner/src/prompt.ts`                   | 末尾追加「分阶段轮次（phase）」章节 | playbook 追加      |
+| `verify-runner/src/tools/bbdev-*.ts`            | **零改动**                          | 红线遵守           |
+| `verify-runner/ci/bb-verify.yml`（本地与 fork） | **零改动**                          | phase 全在 PR body |
+| `docs/phased-delivery.md`                       | 本文档（新增）                      | 设计 + 实测报告    |
 
 **本表的「零改动」两行只对 2026-08-30 那一轮有效——这里是该红线失效的唯一记要处**
 （《分阶段验证》§3 的「禁止」条与本文 §5 第一条均改为指回本段）：
@@ -378,6 +384,7 @@ prompt 为准），编号 = 注入序
 ## 6. 实测报告（实测后回填）
 
 ### 6.1 bbdev 粒度查证结论
+
 （已完成，见 §2.2 实测事实；关键证据：`bbdev/bbdev:64-73` 白名单参数、
 `03_batch_api.step.py:50-58` batch 无 filter、`02_sim_event.step.py:67-84` sim 单 ELF
 搜索顺序、`04_sim_event.step.py:112-155` build marker 四元组。）
@@ -388,10 +395,10 @@ prompt 为准），编号 = 注入序
 两插件经 `pnpm dsh plugin --profile headless add` + cordis.patch.yml（config.repoPath=$BB）
 挂入；任务 prompt 首段声明演练纪律（严格只读、gh/git 只打印不执行、前序阶段产物视为已就绪）。
 
-| 会话 | 假任务 brief | 耗时 | 退出码 | 判定 |
-|---|---|---|---|---|
-| ball-designer | toy core 新增 sigmoid ball（契约锁定版） | 170s | 0 | 检查点 a–e 全过 |
-| chip-designer | toy core 新建单核 chip demo1 | 181s | 0 | 检查点 a–e 全过 |
+| 会话          | 假任务 brief                             | 耗时 | 退出码 | 判定            |
+| ------------- | ---------------------------------------- | ---- | ------ | --------------- |
+| ball-designer | toy core 新增 sigmoid ball（契约锁定版） | 170s | 0      | 检查点 a–e 全过 |
+| chip-designer | toy core 新建单核 chip demo1             | 181s | 0      | 检查点 a–e 全过 |
 
 检查点结论（全过）：① 轮次计划 phase 取值符合契约（ball c-bemu→rtl；chip
 skeleton→slices→integrate），每轮写集与 CI 预期反馈对应；② PR 描述证据清单含
@@ -404,6 +411,7 @@ draft→ready」纪律；④ stem 命名符合 `<chip>_<stem>-singlecore-baremet
 废止，改为自带补跑（见 §2.3）。会话当时确实如此输出，此处仅存其实录。）
 
 试跑暴露的 playbook 改进点（记录，未擅自改动章节）：
+
 - ball 会话把 brief 锁定的 `inBW=outBW=64` 依实证（relu 锚点 + enable `011` 端口语义）
   再解读为「端口 1/1 + 数据通路 64」并在契约表声明——grounded 但未向用户回签冲突；
   建议后续在「阶段 0」补一句「契约项与实证冲突时先回签再动笔」。
@@ -411,13 +419,13 @@ draft→ready」纪律；④ stem 命名符合 `<chip>_<stem>-singlecore-baremet
 
 ### 6.3 CI 轮次实测（fork mctang985211-coder/buckyball，全部 pull_request 自动触发 merge 层）
 
-| 轮 | run | 耗时 | VERDICT | job | 要点 |
-|---|---|---|---|---|---|
-| PR-A r1（清单 stem 有误） | [33309597086](https://github.com/mctang985211-coder/buckyball/actions/runs/33309597086) | 9m31s | FAIL | 红 | 归因「证据清单与实物不符」：清单 stem 在 PR head 检出树不存在（实测 relu 注册在 pebble，实物 stem `pebble-pebble-ctest-relu_test-baremetal`） |
-| PR-A r2（实物 stem） | [33310134426](https://github.com/mctang985211-coder/buckyball/actions/runs/33310134426) | 7m43s | PASS | 绿 | phase 映射精确消费：`workload --build '--chip pebble'` → 单 stem `bebop-bemu --sim` PASSED |
-| PR-A r3（注入不存在 stem） | [33310635466](https://github.com/mctang985211-coder/buckyball/actions/runs/33310635466) | 6m55s | FAIL | 红 | binary not found（未进仿真），未静默改跑别的测试 |
-| PR-A r4（回绿） | [33310992019](https://github.com/mctang985211-coder/buckyball/actions/runs/33310992019) | 6m02s | PASS | 绿 | verdict-gate `VERDICT=PASS, exit 0`；但 PR 评论正文不完整（见 6.4②） |
-| PR-B（chip integrate 顺序缺失） | [33312392327](https://github.com/mctang985211-coder/buckyball/actions/runs/33312392327) | **3m32s** | FAIL | 红 | bbdev 提交数 **0**——拒跑 E2E，归因「顺序缺失（未见 slices 轮 PASS）」（该拒跑形态 2026-09-04 废止，改为自带补跑，见 §2.3） |
+| 轮                              | run                                                                                     | 耗时      | VERDICT | job | 要点                                                                                                                                          |
+| ------------------------------- | --------------------------------------------------------------------------------------- | --------- | ------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR-A r1（清单 stem 有误）       | [33309597086](https://github.com/mctang985211-coder/buckyball/actions/runs/33309597086) | 9m31s     | FAIL    | 红  | 归因「证据清单与实物不符」：清单 stem 在 PR head 检出树不存在（实测 relu 注册在 pebble，实物 stem `pebble-pebble-ctest-relu_test-baremetal`） |
+| PR-A r2（实物 stem）            | [33310134426](https://github.com/mctang985211-coder/buckyball/actions/runs/33310134426) | 7m43s     | PASS    | 绿  | phase 映射精确消费：`workload --build '--chip pebble'` → 单 stem `bebop-bemu --sim` PASSED                                                    |
+| PR-A r3（注入不存在 stem）      | [33310635466](https://github.com/mctang985211-coder/buckyball/actions/runs/33310635466) | 6m55s     | FAIL    | 红  | binary not found（未进仿真），未静默改跑别的测试                                                                                              |
+| PR-A r4（回绿）                 | [33310992019](https://github.com/mctang985211-coder/buckyball/actions/runs/33310992019) | 6m02s     | PASS    | 绿  | verdict-gate `VERDICT=PASS, exit 0`；但 PR 评论正文不完整（见 6.4②）                                                                          |
+| PR-B（chip integrate 顺序缺失） | [33312392327](https://github.com/mctang985211-coder/buckyball/actions/runs/33312392327) | **3m32s** | FAIL    | 红  | bbdev 提交数 **0**——拒跑 E2E，归因「顺序缺失（未见 slices 轮 PASS）」（该拒跑形态 2026-09-04 废止，改为自带补跑，见 §2.3）                    |
 
 - **红绿一致**：5 轮与 VERDICT/job 红绿逐一相符，0 假绿 0 假红；每轮 push→run 启动仅
   1~5s，时间线证实「先更 body 再 push」可落地。
@@ -454,10 +462,10 @@ draft→ready」纪律；④ stem 命名符合 `<chip>_<stem>-singlecore-baremet
 staged-verification §4.2 预留的「complete 层真实跑留待首个自然 ball/chip PR」落地：
 PR #7（stage chip / phase bind / round 2，写集 = build.py::_MODELS + bbdev/e2e 两 gitlink）。
 
-| 轮 | run | 耗时 | VERDICT | 要点 |
-|---|---|---|---|---|
-| complete 首跑 | [33517897668](https://github.com/mctang985211-coder/buckyball/actions/runs/33517897668) | 1h5m35s | FAIL（不归因 PR 代码） | bind merge 轮内集全绿（`workload --build --model` + bemu pk 前向全对拍）；`bebop-verilator verilog` 挂于 mill rocketchip 编译——arch/build.sc moduleDeps 源根因嵌套子模块未 init/空壳为空，持久根上 verilator 链从未可运行 |
-| complete 重跑（环境修复后） | [33533271304](https://github.com/mctang985211-coder/buckyball/actions/runs/33533271304) | **57m16s** | PASS | 真实缺口：chipyard generators/bar-fetchers 未 init + testchipip/rocket-chip-blocks/rocc-acc-utils/gemmini 空壳（`--force` 恢复）；6 命令全绿：workload build 14s → bemu pk 39m10s（allclose True、max_abs_diff 1.516e-04）→ verilator clean 10s / verilog 2m10s（467 个 .sv/.v）/ build 2m20s / batch elf-tests 54s（nextest 17/17） |
+| 轮                          | run                                                                                     | 耗时       | VERDICT                | 要点                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------- | ---------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| complete 首跑               | [33517897668](https://github.com/mctang985211-coder/buckyball/actions/runs/33517897668) | 1h5m35s    | FAIL（不归因 PR 代码） | bind merge 轮内集全绿（`workload --build --model` + bemu pk 前向全对拍）；`bebop-verilator verilog` 挂于 mill rocketchip 编译——arch/build.sc moduleDeps 源根因嵌套子模块未 init/空壳为空，持久根上 verilator 链从未可运行                                                                                                            |
+| complete 重跑（环境修复后） | [33533271304](https://github.com/mctang985211-coder/buckyball/actions/runs/33533271304) | **57m16s** | PASS                   | 真实缺口：chipyard generators/bar-fetchers 未 init + testchipip/rocket-chip-blocks/rocc-acc-utils/gemmini 空壳（`--force` 恢复）；6 命令全绿：workload build 14s → bemu pk 39m10s（allclose True、max_abs_diff 1.516e-04）→ verilator clean 10s / verilog 2m10s（467 个 .sv/.v）/ build 2m20s / batch elf-tests 54s（nextest 17/17） |
 
 - **耗时基线（complete 层，热树）**：~57min，其中 bemu pk 模型前向 ~39min 占主导；verilator 链（verilog+build+batch）热树合计 ~5.5min；固定 provision ~1min（nix build 36s + plugin stage 5s）。
 - **映射适用性（Q2 回签）**：三方交叉校验在真实写集上首次触发并正确收敛——证据清单声明 stage: chip，父仓 diff 路径推断为 workload 级（gitlink+build.py），按「最宽一级 + 检出树 ground truth」以 chip×bind 执行；complete 层 = phase merge 集 + v1 chip complete 叠加（verilator 链，§4.6 序列），与 §2.2 表逐条对应。判定依据：gitlink 型写集使 diff 路径推断弱化（真实内容在子仓指针内），故以「最宽一级 + 检出树 ground truth」为准；现规则已能收敛，暂不改契约。

@@ -10,9 +10,9 @@ Installed by the repo-root `tools/scripts/install-all.sh`, which explicitly enum
 
 ## Configuration
 
-| Key | Required | Default | Meaning |
-|---|---|---|---|
-| `repoPath` | yes | — | Absolute path of the local Buckyball checkout. All read-only tools are path-confined inside it. |
+| Key        | Required | Default | Meaning                                                                                         |
+| ---------- | -------- | ------- | ----------------------------------------------------------------------------------------------- |
+| `repoPath` | yes      | —       | Absolute path of the local Buckyball checkout. All read-only tools are path-confined inside it. |
 
 ## Security and side effects
 

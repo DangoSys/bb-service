@@ -14,9 +14,9 @@ Once merged into the dsh-plugin repo's `packages/`, the plugin is collected auto
 
 ## Configuration
 
-| Key | Required | Default | Meaning |
-|---|---|---|---|
-| `repoPath` | yes | — | Absolute path of the local Buckyball checkout. Facts outside the diff are verified against it, read-only. |
+| Key        | Required | Default | Meaning                                                                                                   |
+| ---------- | -------- | ------- | --------------------------------------------------------------------------------------------------------- |
+| `repoPath` | yes      | —       | Absolute path of the local Buckyball checkout. Facts outside the diff are verified against it, read-only. |
 
 ## Usage
 

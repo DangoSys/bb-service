@@ -12,10 +12,10 @@ DeepSeek Harness 插件：给定 HuggingFace 模型链接，在本地 Buckyball 
 
 ## 配置
 
-| 键 | 必填 | 缺省 | 含义 |
-|---|---|---|---|
-| `repoPath` | 是 | — | 本地 Buckyball 检出的绝对路径。仓库侧工具的路径都限制在它内部。 |
-| `fetchTimeoutMs` | 否 | `30000` | `buckyball_model_info` 拉 Hub API 的超时（毫秒）。 |
+| 键               | 必填 | 缺省    | 含义                                                            |
+| ---------------- | ---- | ------- | --------------------------------------------------------------- |
+| `repoPath`       | 是   | —       | 本地 Buckyball 检出的绝对路径。仓库侧工具的路径都限制在它内部。 |
+| `fetchTimeoutMs` | 否   | `30000` | `buckyball_model_info` 拉 Hub API 的超时（毫秒）。              |
 
 ## 安全与副作用
 

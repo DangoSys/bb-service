@@ -77,9 +77,8 @@ permissions:
 env:
   PR: ${{ inputs.pr_number || github.event.pull_request.number }}
 
-
 on:
-  workflow_dispatch:            # 路线图 ②：最小实现先手动触发（《探索文档》§12）
+  workflow_dispatch: # 路线图 ②：最小实现先手动触发（《探索文档》§12）
     inputs:
       pr_number: { required: true, type: number }
       # 路线图 ④：分层门禁。merge=门禁层（快，bemu 全批）；complete=重验证（手动 dispatch
@@ -107,7 +106,7 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: cpu-server         # self-hosted label：nix 环境与 bbdev 都在这台机器上
+    runs-on: cpu-server # self-hosted label：nix 环境与 bbdev 都在这台机器上
     # 基线：merge 层 6-31min，complete 层 ~40-70min；bbdev 自带轮询上限 24h，故
     # 由 job 侧给出余量充足但确实有效的天花板。
     timeout-minutes: 180
@@ -129,7 +128,7 @@ jobs:
 
       - name: Check toolchain, local prerequisites and secret
         env:
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}   # 仅做非空检查，绝不回显
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }} # 仅做非空检查，绝不回显
         run: |
           set -euo pipefail
           for tool in nix gh pnpm node; do
@@ -469,7 +468,7 @@ jobs:
       #   VERDICT（deepseek 推理-only 收尾会让最终回答不到 stdout，run 33987743069）。
       - name: Run verify-runner
         env:
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}   # deepseek 原生 / deepseek-v4-flash
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }} # deepseek 原生 / deepseek-v4-flash
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERIFY_STDOUT: ${{ runner.temp }}/verify-stdout.log
           VERIFY_STDERR: ${{ runner.temp }}/verify-stderr.log
@@ -594,7 +593,7 @@ jobs:
       # 本轮的漏贴背书（假绿通道）。探测调用失败（拿不到窗口或计数）时按门禁语义**判红**
       # （宁红不假绿），与站开探测的 fail-closed 方向相反是刻意的：这里红=重发 dispatch，
       # 那里站开=不抢结论通道。
-      - name: "Gate: verdict present on the PR (no fake green)"
+      - name: 'Gate: verdict present on the PR (no fake green)'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -615,7 +614,7 @@ jobs:
 
       # 门禁②：验证会话对持久化根只读 —— 会话前后的 tracked diff 逐字节比对
       # （基线见 Snapshot 步骤；子模块既有残留不进入差集）。
-      - name: "Gate: persistent root untouched by the session"
+      - name: 'Gate: persistent root untouched by the session'
         run: |
           set -euo pipefail
           git -C "$BB_VERIFY_ROOT" diff HEAD > "$RUNNER_TEMP/post-verify.diff"
@@ -798,7 +797,7 @@ jobs:
       pull-requests: write
       actions: read
     steps:
-      - name: "Detect missing verdict and file VERDICT: INFRA (hosted)"
+      - name: 'Detect missing verdict and file VERDICT: INFRA (hosted)'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_ID: ${{ github.run_id }}

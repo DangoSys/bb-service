@@ -16,8 +16,8 @@ llm-pi-ai:
       apiKeyEnv: DEEPSEEK_API_KEY
       api: openai-responses
       baseURL: https://hgapi.dieqiyun.top/v1
-      reasoning: xhigh         # 会话默认思考强度 xhigh（reasoningEfforts 映射到 wire 值）
-      models:                      # 显式声明，免依赖内置 catalog 解析
+      reasoning: xhigh # 会话默认思考强度 xhigh（reasoningEfforts 映射到 wire 值）
+      models: # 显式声明，免依赖内置 catalog 解析
         - id: glm-5.3-flash
           contextWindow: 128000
           maxTokens: 16384

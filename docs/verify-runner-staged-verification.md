@@ -22,6 +22,7 @@ verify-runner 已 E2E 跑绿（fork `mctang985211-coder/buckyball` PR #1，runne
 ## 1. 依据与提案的边界（写给实现者：哪些可以信，哪些要存疑）
 
 **有项目实物/一手依据**（可直接引用）：
+
 - ball 流程 C→bemu→compiler/mlir→RTL、bemu 与 RTL 递进互证：$BB/.agents/skills/ball-align/SKILL.md（上游 pin 子模块，见 §2.0）。
 - chip 验收 slice 绿→sharedMem 两两→E2E：$BB/.agents/skills/chip-designer/SKILL.md；
   命令序列见《探索文档》§4.6。
@@ -38,6 +39,7 @@ verify-runner 已 E2E 跑绿（fork `mctang985211-coder/buckyball` PR #1，runne
   （api/steps/uvm 只有 build/run）。
 
 **本文的设计提案**（实现后可调，错了改配置即可）：
+
 - 分层门禁（merge=bemu / complete=verilator）——两层的实测时长档不在本文复制：merge 层与
   phase 轮次的基线、complete 层的首跑与重跑数字，唯一承载处是《分阶段交付》§2.4 与 §6.5；
   complete 层的**手动 dispatch** 约束见 §2.3。
@@ -52,15 +54,15 @@ verify-runner 已 E2E 跑绿（fork `mctang985211-coder/buckyball` PR #1，runne
 本文与《分阶段交付》里所有「对齐上游」的条款，对照物固定为下列实物（不再以 fork 分支或
 演练记录为准）：
 
-| 对照物 | 取值 | 本契约用它做什么 |
-|---|---|---|
-| `DangoSys/buckyball` main | `9bb40565`（2026-09-07 现读 `origin/main` 仍是它，本契约的对照点固定在这一 sha）。**状态陈述的时效**：曾写的「fork main 已经 PR #20 同步上游」只在 PR #20（`b3f4b6f0`，2026-09-06）当时成立，此后 fork 侧 main 又并了 PR #21-#26，到 2026-09-07 本机 `main` 已是 `9a9cd7cf`（= 上游 + 81 个 fork 侧提交），「同步」不再是现状。它当初要担保的那一件事仍然成立、且只担保这一件：`check.yaml` 在 `9bb40565` 与 `9a9cd7cf` 上是同一个 blob（`dcaf1d58`，2026-09-07 实测），故下两行的 workflow 行号两侧通用 | chip 清单、regression 目录、examples 树结构的 ground truth（按 `9bb40565` 取，不按 fork HEAD） |
-| `.github/workflows/check.yaml` @9bb40565 | chip-check job：matrix `:57-89`（toy `:66`、pebble `:71` enable_rushb=true）、命令链 `:123-156`、rushB 段 `:158-173`、JUnit 检测/发布/上传 `:175-207`（glob 在 `:181`） | bbdev_plan 命令字面量的唯一事实源；范围裁决的依据 |
-| `.github/workflows/regression.yml` @9bb40565 | 84a2fd85 引入、c38ac503 扩至 379 行；`gate` + 5 作业 DAG（eval-area-power / verification / fpga-bitstream / fpga-check / eval-performance），`verification` 作业 `:138-148` 选 chip、`:181` 跑 `bbdev uvm --run` | 证明 uvm --run 是 pebble 现役门禁（本面有意排除），并给出 eval-performance 侧 model_layout 的归属 |
-| `bbdev` 子模块 | `7cb39e5`（= 父仓 HEAD 记录的 gitlink，2026-09-07 现读；`bbdev/bbdev` 脚本 blob 与旧 pin `90560b4` 逐字节相同，故下列行号两 pin 通用）：`WORKFLOW_COMMANDS` `:31-112`；`_parse_sub_args` `:310-348`；quoted 校验 `:270-273`；script 模式退出码 `:515-577` + `:579-736` | 白名单与调用形状的事实源（本文所有 bbdev 行号按此 pin） |
-| `bebop` 子模块 | `6e389513`：`src/nodes/bemu/src/trace/itrace.rs:13`（NDJSON 行格式）+ `src/nodes/bemu/native/ffi.rs:839`（ball-op 唯一 itrace 触发点）+ `ffi.rs:1205-1256`（`--pk` 分支：pk 内存布局/trap handler/satp）；PMCTRACE 在 `src/nodes/lib/rtl-trace/src/pmctrace.rs`（RTL 侧） | trace 形态与 probe 零事件判据的事实源 |
-| `buddy-examples`（e2e 子模块） | `8f73458`：`models/archs/buckyball/` 只有 goban/pebble/poly；`CMakeLists.txt:13-17` 对无布局 chip 直接 FATAL_ERROR；`pebble/LeNet/CMakeLists.txt:1,151`（riscv64-linux-gnu-g++ + `-static`） | (chip,model) 布局存在性判定与 `--pk` 必要性的事实源 |
-| `.agents/skills` 子模块 | `df200963` | coding 侧 playbook 对照（见下方 pin 文本过期点） |
+| 对照物                                       | 取值                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 本契约用它做什么                                                                                  |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `DangoSys/buckyball` main                    | `9bb40565`（2026-09-07 现读 `origin/main` 仍是它，本契约的对照点固定在这一 sha）。**状态陈述的时效**：曾写的「fork main 已经 PR #20 同步上游」只在 PR #20（`b3f4b6f0`，2026-09-06）当时成立，此后 fork 侧 main 又并了 PR #21-#26，到 2026-09-07 本机 `main` 已是 `9a9cd7cf`（= 上游 + 81 个 fork 侧提交），「同步」不再是现状。它当初要担保的那一件事仍然成立、且只担保这一件：`check.yaml` 在 `9bb40565` 与 `9a9cd7cf` 上是同一个 blob（`dcaf1d58`，2026-09-07 实测），故下两行的 workflow 行号两侧通用 | chip 清单、regression 目录、examples 树结构的 ground truth（按 `9bb40565` 取，不按 fork HEAD）    |
+| `.github/workflows/check.yaml` @9bb40565     | chip-check job：matrix `:57-89`（toy `:66`、pebble `:71` enable_rushb=true）、命令链 `:123-156`、rushB 段 `:158-173`、JUnit 检测/发布/上传 `:175-207`（glob 在 `:181`）                                                                                                                                                                                                                                                                                                                                  | bbdev_plan 命令字面量的唯一事实源；范围裁决的依据                                                 |
+| `.github/workflows/regression.yml` @9bb40565 | 84a2fd85 引入、c38ac503 扩至 379 行；`gate` + 5 作业 DAG（eval-area-power / verification / fpga-bitstream / fpga-check / eval-performance），`verification` 作业 `:138-148` 选 chip、`:181` 跑 `bbdev uvm --run`                                                                                                                                                                                                                                                                                         | 证明 uvm --run 是 pebble 现役门禁（本面有意排除），并给出 eval-performance 侧 model_layout 的归属 |
+| `bbdev` 子模块                               | `7cb39e5`（= 父仓 HEAD 记录的 gitlink，2026-09-07 现读；`bbdev/bbdev` 脚本 blob 与旧 pin `90560b4` 逐字节相同，故下列行号两 pin 通用）：`WORKFLOW_COMMANDS` `:31-112`；`_parse_sub_args` `:310-348`；quoted 校验 `:270-273`；script 模式退出码 `:515-577` + `:579-736`                                                                                                                                                                                                                                   | 白名单与调用形状的事实源（本文所有 bbdev 行号按此 pin）                                           |
+| `bebop` 子模块                               | `6e389513`：`src/nodes/bemu/src/trace/itrace.rs:13`（NDJSON 行格式）+ `src/nodes/bemu/native/ffi.rs:839`（ball-op 唯一 itrace 触发点）+ `ffi.rs:1205-1256`（`--pk` 分支：pk 内存布局/trap handler/satp）；PMCTRACE 在 `src/nodes/lib/rtl-trace/src/pmctrace.rs`（RTL 侧）                                                                                                                                                                                                                                | trace 形态与 probe 零事件判据的事实源                                                             |
+| `buddy-examples`（e2e 子模块）               | `8f73458`：`models/archs/buckyball/` 只有 goban/pebble/poly；`CMakeLists.txt:13-17` 对无布局 chip 直接 FATAL_ERROR；`pebble/LeNet/CMakeLists.txt:1,151`（riscv64-linux-gnu-g++ + `-static`）                                                                                                                                                                                                                                                                                                             | (chip,model) 布局存在性判定与 `--pk` 必要性的事实源                                               |
+| `.agents/skills` 子模块                      | `df200963`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | coding 侧 playbook 对照（见下方 pin 文本过期点）                                                  |
 
 **pin 文本过期点**（skills@df200963 上逐条实测的**真实**过期处，引用 skills 前先过这一遍）：
 
@@ -168,7 +170,7 @@ binding-check → slices-verify → probe-loop-check，下面的条目编号即�
    自贴的那段摘要**（pr-context.json 的 `body` 本来就在任务 prompt 里）；义务 = 清单声明了
    capacity 块时把两者逐条对照，例如清单写了 capacity 块而那段摘要里没有 `core-capacity-fit`
    的对应结论 → 属清单与实物不符。
-2b. **性能轮声明**：`perf: <stem>` 的语法与**可满足性**由 validate-manifest.mjs 按取证仪器判
+   2b. **性能轮声明**：`perf: <stem>` 的语法与**可满足性**由 validate-manifest.mjs 按取证仪器判
    （单 token；对照基只能来自本相位实际会产出的取证行）：`ball/rtl` 轮 = pmc 仪器（plan 给该
    stem 的 verilator sim 追加 `--pmctrace`，取证本轮自产，**不要求**同 stem 的 `probe:` 行）；
    `c-bemu` / 无 phase 轮 = probe 仪器（**须有**同 stem 的 `probe:` 行，否则 cycles 取证无从
@@ -203,7 +205,7 @@ binding-check → slices-verify → probe-loop-check，下面的条目编号即�
    `probe-evidence: <stem> cycles=<N>`；`probe-evidence: <chip>/<stem> cycles=<N>`（多 chip
    PR 的防串台形态）；`probe-evidence: <stem> cycles=none (instrument-not-applicable)`
    （零事件轮的哨兵行，见 §2.2 覆盖面契约的零事件分级）；`pmc-evidence: <stem> calls=<n>
-   elapsed_avg=<x> elapsed_max=<y> elapsed_min=<z>`（rtl 轮）。行的识别口径与 `manifest.mjs`
+elapsed_avg=<x> elapsed_max=<y> elapsed_min=<z>`（rtl 轮）。行的识别口径与 `manifest.mjs`
    的 `field()` 同（`DECOR` 前缀：行首空白、bullet、反引号装饰皆容忍），但键名、字段顺序、
    `none` 哨兵的括号不容忍；**疑似取证行而拼写不合严格式的，不静默丢弃**——note 点名条数与
    原文，并给出可接受的严格式。
@@ -248,9 +250,9 @@ binding-check → slices-verify → probe-loop-check，下面的条目编号即�
     归因「证据清单与实物不符」，一律不自行重算。
 
 **串行语义（与 prompt.ts 口径一致）**：串行语义分两层：**同 chip 串行 = 工具级守卫**——同一 chip
-  已有运行中任务时 submit 直接抛错，先 status 取前一个任务的终态再重试；**跨 chip 互斥 = CI
-  作业级**——由 workflow 的 `concurrency` 组 + 持久化根 flock 承担（与上游
-  .github/scripts/ci_repo_lock.sh 的 concurrency+flock 双保险等价），本工具不做跨 chip 判定。
+已有运行中任务时 submit 直接抛错，先 status 取前一个任务的终态再重试；**跨 chip 互斥 = CI
+作业级**——由 workflow 的 `concurrency` 组 + 持久化根 flock 承担（与上游
+.github/scripts/ci_repo_lock.sh 的 concurrency+flock 双保险等价），本工具不做跨 chip 判定。
 
 **回贴必带 head sha（与 prompt.ts「回贴（gh）」节口径一致）**：
 
@@ -292,7 +294,7 @@ bbdev_plan 生成空间，merge/complete 两层均不覆盖）。
 - 9d（`baseline` + `prev-sentinel`·对照基缺失的两种形态）：baseline=true → 报告注记「本轮为 baseline」，不判 FAIL（没有对照数就不许写优化生效结论）。prev-sentinel=true（上一轮是零事件哨兵行）→ 本轮既没有对照基也不是 baseline，结论照录「上轮仪器不适用（零事件哨兵），本轮无同仪器对照基」，不得自称 baseline。
 - probe 轮 log-dir 回填（命令唯一入口的执行细则）：plan 为每个 probe stem 生成成对两步——`bebop-bemu --sim … --pk --itrace --mtrace` 与 `bebop-bemu --analysis '--chip <c> --log-dir <PROBE-LOG-DIR:<stem>> --itrace --mtrace'`。第二步的 `<PROBE-LOG-DIR:<stem>>` 是占位符：第 1 步 status 到终态（success 或 budget 到点的 cancelled）后，用 `buckyball_bbdev_probe_logdir({chip, stem, simStartedAt})` 取回本轮唯一的绝对路径，只替换该占位符后 submit——不得手工 glob、不得整条重写 analysis 命令、不得改其余参数。占位符未回填就提交、或该工具零候选／多候选歧义而抛错 → 该 stem FAIL，归因「probe log-dir 未找到」，不得猜。
 - **取证行形态（机器可读，一行一仪器）**：`probe-evidence: <stem> cycles=<span_cycles>` （probe 仪器 = c-bemu / bind / 无 phase 轮）· `probe-evidence: <stem> cycles=none (instrument-not-applicable)`（零事件哨兵行）· `probe-evidence: <chip>/<stem> cycles=<N>`（多 chip PR 的防串台形态）· `pmc-evidence: <stem> calls=<n> elapsed_avg=<x> elapsed_max=<y> elapsed_min=<z>` （pmc 仪器 = rtl 轮）。四形的行首装饰（缩进空白、`-`/`*` bullet、成对反引号）检索侧容忍，
-   键名与字段顺序不容忍；一轮只贴属于本轮仪器的那一行，跨仪器补行 = 伪造对照基；probe 仪器的数字行（含零事件哨兵行）必须在**同一份回贴**里另带一行本轮清单的 `probe: <stem> <分钟>` 声明——下一轮的 `[perf-gate]` 只从命中那条取证行的同一份回贴里读 `prev-budget`，缺这行下一轮就恒判 `unknown` = 「预算不可比」恒触发；取证行本身没有预算字段，这行补不出来也不得猜。
+  键名与字段顺序不容忍；一轮只贴属于本轮仪器的那一行，跨仪器补行 = 伪造对照基；probe 仪器的数字行（含零事件哨兵行）必须在**同一份回贴**里另带一行本轮清单的 `probe: <stem> <分钟>` 声明——下一轮的 `[perf-gate]` 只从命中那条取证行的同一份回贴里读 `prev-budget`，缺这行下一轮就恒判 `unknown` = 「预算不可比」恒触发；取证行本身没有预算字段，这行补不出来也不得猜。
 
 **性能闭环家族条款（与 prompt.ts 口径一致；本插件家族与 verify-runner 的扩展，上游无对应物）**
 （措辞分相：条款中间那句「这三段是下一轮 PR 的**应当项**」是本验证面的口径——CI 判定块不承载
@@ -525,16 +527,16 @@ self-hosted runner 侧的可失败步（持久化根 prepare / 确定性预判 /
 归属裁决**，不复述为规范。bbdev 的 `uvm` 子命令只有 `build`/`run` 两个路由（`api/steps/uvm`），
 无 `verilog`。
 
-| lane | 上游锚点（pin 9bb40565） | bbdev 命令 | 所需工具 / license | 本机有无 | 归属层 |
-|---|---|---|---|---|---|
-| bemu elf | `check.yaml:128-135`（`run_bemu_elf_tests`；toy `:66`、pebble `:71`） | `bbdev bebop-bemu --batch '--chip <c> --test elf-tests --clean-before'` | bemu(Rust，随 bebop 构建)、spike | **有** | merge |
-| bemu pk | `check.yaml:137-144`（`run_bemu_pk_tests`） | `bbdev bebop-bemu --batch '--chip <c> --test pk-tests --clean-before'` | 同上 + pk ELF 清单 | **有**（受 §2.2 batch lane 实物闸门按 chip 裁剪） | complete |
-| verilator | `check.yaml:146-156`（`run_verilator_batch_tests`；build+batch 四步） | `bbdev bebop-verilator --clean/--verilog/--build/--batch` | verilator（`result/bin/verilator` 实测在） | **有** | complete |
-| rushB | `check.yaml:158-173`（`enable_rushb && *`） | `bbdev ... --rushB bemu/verilator` | rushB 流程（bemu/verilator rushB 批） | 有工具，**不进本面** | 范围裁决：merge/complete 均不进 rushB 空间（§2.2） |
-| eval-area-power | `regression.yml:50-119`（`gate`+`eval-area-power` 作业；DC area `:107`、DC power `:119`） | `bbdev dc --area` / `bbdev dc --power` | **Synopsys DC**（dc_shell）+ SNPS license（`SNPSLMD_LICENSE_FILE 26000@127.0.0.1`，`:75`） | **dc_shell 本机无**（license 端口 26000@127.0.0.1 实测 OPEN，但无 DC 可执行文件） | 人工（不进验证面） |
-| verification-uvm | `regression.yml:130-181`（`verification` 作业；pebble `run_uvm: true` `:141`，`bbdev uvm --run` `:181`） | `bbdev uvm --run '--chip pebble'` | **VCS + urg** + SNPS license（`:150` 同 26000@127.0.0.1）；上游先 `source ~/.zshrc` 再接线 | **license 端口 26000 可达（实测 OPEN）；VCS/urg 未证实安装**——宿主 PATH 上 `which vcs`/`which urg` 皆无命中，登录 shell 的 zshrc 接线亦未复核到实物（早期记为「本机有 VCS+urg」属过度声称，2026-09-07 下修为本行口径）；另 layernorm 的 `verify/` 树缺失 | 人工（不进验证面） |
-| eval-performance | `regression.yml:317-370`（`eval-performance` 作业；pebble × {lenet,mobilenet,resnet,yolo}，`bebop-p2e --runworkload` `:370`） | `bbdev workload/kernel --build --model <m>` → `bbdev bebop-p2e --runworkload --chip pebble --bitstream <bit> --model <m>` | **FPGA bitstream**（`bebop/build/<chip>-*/fpgaCompDir/bitstream.bit`）+ HPEC/P2E runtime | **需 FPGA/HPEC，本机无**（vivado/hpec 实测皆不在） | 人工（不进验证面） |
-| fpga | `regression.yml:192-315`（`fpga-bitstream` 作业 `:192-257`、`fpga-check` 作业 `:259-315`；`bebop-p2e --verilog/--buildbitstream` `:240-241`） | `bbdev bebop-p2e --verilog/--buildbitstream`、`--batch` | FPGA 综合/布局布线工具链 | 同 eval-performance，**本机无 FPGA** | 人工（不进验证面） |
+| lane             | 上游锚点（pin 9bb40565）                                                                                                                      | bbdev 命令                                                                                                                | 所需工具 / license                                                                         | 本机有无                                                                                                                                                                                                                                                 | 归属层                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| bemu elf         | `check.yaml:128-135`（`run_bemu_elf_tests`；toy `:66`、pebble `:71`）                                                                         | `bbdev bebop-bemu --batch '--chip <c> --test elf-tests --clean-before'`                                                   | bemu(Rust，随 bebop 构建)、spike                                                           | **有**                                                                                                                                                                                                                                                   | merge                                              |
+| bemu pk          | `check.yaml:137-144`（`run_bemu_pk_tests`）                                                                                                   | `bbdev bebop-bemu --batch '--chip <c> --test pk-tests --clean-before'`                                                    | 同上 + pk ELF 清单                                                                         | **有**（受 §2.2 batch lane 实物闸门按 chip 裁剪）                                                                                                                                                                                                        | complete                                           |
+| verilator        | `check.yaml:146-156`（`run_verilator_batch_tests`；build+batch 四步）                                                                         | `bbdev bebop-verilator --clean/--verilog/--build/--batch`                                                                 | verilator（`result/bin/verilator` 实测在）                                                 | **有**                                                                                                                                                                                                                                                   | complete                                           |
+| rushB            | `check.yaml:158-173`（`enable_rushb && *`）                                                                                                   | `bbdev ... --rushB bemu/verilator`                                                                                        | rushB 流程（bemu/verilator rushB 批）                                                      | 有工具，**不进本面**                                                                                                                                                                                                                                     | 范围裁决：merge/complete 均不进 rushB 空间（§2.2） |
+| eval-area-power  | `regression.yml:50-119`（`gate`+`eval-area-power` 作业；DC area `:107`、DC power `:119`）                                                     | `bbdev dc --area` / `bbdev dc --power`                                                                                    | **Synopsys DC**（dc_shell）+ SNPS license（`SNPSLMD_LICENSE_FILE 26000@127.0.0.1`，`:75`） | **dc_shell 本机无**（license 端口 26000@127.0.0.1 实测 OPEN，但无 DC 可执行文件）                                                                                                                                                                        | 人工（不进验证面）                                 |
+| verification-uvm | `regression.yml:130-181`（`verification` 作业；pebble `run_uvm: true` `:141`，`bbdev uvm --run` `:181`）                                      | `bbdev uvm --run '--chip pebble'`                                                                                         | **VCS + urg** + SNPS license（`:150` 同 26000@127.0.0.1）；上游先 `source ~/.zshrc` 再接线 | **license 端口 26000 可达（实测 OPEN）；VCS/urg 未证实安装**——宿主 PATH 上 `which vcs`/`which urg` 皆无命中，登录 shell 的 zshrc 接线亦未复核到实物（早期记为「本机有 VCS+urg」属过度声称，2026-09-07 下修为本行口径）；另 layernorm 的 `verify/` 树缺失 | 人工（不进验证面）                                 |
+| eval-performance | `regression.yml:317-370`（`eval-performance` 作业；pebble × {lenet,mobilenet,resnet,yolo}，`bebop-p2e --runworkload` `:370`）                 | `bbdev workload/kernel --build --model <m>` → `bbdev bebop-p2e --runworkload --chip pebble --bitstream <bit> --model <m>` | **FPGA bitstream**（`bebop/build/<chip>-*/fpgaCompDir/bitstream.bit`）+ HPEC/P2E runtime   | **需 FPGA/HPEC，本机无**（vivado/hpec 实测皆不在）                                                                                                                                                                                                       | 人工（不进验证面）                                 |
+| fpga             | `regression.yml:192-315`（`fpga-bitstream` 作业 `:192-257`、`fpga-check` 作业 `:259-315`；`bebop-p2e --verilog/--buildbitstream` `:240-241`） | `bbdev bebop-p2e --verilog/--buildbitstream`、`--batch`                                                                   | FPGA 综合/布局布线工具链                                                                   | 同 eval-performance，**本机无 FPGA**                                                                                                                                                                                                                     | 人工（不进验证面）                                 |
 
 要点：
 

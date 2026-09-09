@@ -55,25 +55,30 @@
 ## 3. 配置与启动（本机 shell）
 
 3.1 配置（在 `~/actions-runner` 下，ROXY 用户；token 来自 §2 网页）：
+
 ```bash
 cd ~/actions-runner
 ./config.sh --url https://github.com/DangoSys/buckyball \
   --token <网页取得的 token> \
   --labels cpu-server
 ```
+
 - label **必须精确是 `cpu-server`**（与 `bb-verify.yml` 的 `runs-on: cpu-server`
   匹配）；也可追加其他 label。
 - 可加 `--unattended` 跳过交互问答；runner 名默认主机名即可。
 - **config 不要用 sudo**（runner 目录与工作目录应属 ROXY）。
 
 3.2 先以前台方式冒烟（不装服务）：
+
 ```bash
 cd ~/actions-runner && ./run.sh
 ```
+
 网页 Runners 页应从 Offline 变 **Idle**。确认后 Ctrl-C 停掉，进入 3.3。
 
 3.3 持久化拉起（**无 sudo** —— 本机禁止走 svc.sh/systemd 系统服务；2026-08-30
 已实际执行并验收，user-level systemd + linger 即可实现重启自愈）：
+
 ```bash
 mkdir -p ~/.config/systemd/user
 cat > ~/.config/systemd/user/github-actions-runner.service <<'EOF'
@@ -152,16 +157,19 @@ loginctl enable-linger $USER && loginctl show-user $USER -p Linger
 ```
 
 linger 被拒时的退路（登出不死 + 覆盖重启场景；仅当 `Linger=no` 时需要）：
+
 ```bash
 cd ~/actions-runner && nohup ./run.sh > run.log 2>&1 &
 ( crontab -l 2>/dev/null; \
   echo '@reboot cd /home/ROXY/actions-runner && nohup ./run.sh >> run.log 2>&1 &' \
 ) | crontab -
 ```
+
 说明：不要用 svc.sh（`sudo ./svc.sh install` 需要写 `/etc/systemd/system/`，
 本机无 sudo 权限，此路不通）。
 
 3.4 验证 runner 上线（任选其一）：
+
 - 网页：Settings → Actions → Runners 列表中该 runner 显示 **Idle**；
 - API（方案 B 已采纳时，本人的 fork 无需 admin）：
   `gh api repos/mctang985211-coder/buckyball/actions/runners --jq '.runners[] | {name,status,labels}'`；
@@ -268,14 +276,14 @@ journal 的实证序列（2026-09-06，本机 `journalctl --since 20:34 --until 
 
 前提：`DangoSys/buckyball` 是 PUBLIC（预检已确认），个人账号可在网页 fork。
 
-| 环节 | 方案 B（fork）实施 |
-| --- | --- |
-| 注册 runner | 在 **fork 的** Settings → Runners，`--url https://github.com/<你的用户名>/buckyball`；label 必须精确 `cpu-server`（label 按仓库注册） |
-| workflow 提交位置 | fork 的 `.github/workflows/bb-verify.yml`；fork 的 Actions 页需手动启用 workflow |
-| secret `DEEPSEEK_API_KEY` | 配在 **fork** 仓库（secrets 按仓库隔离） |
-| PR 上下文 | PR 在上游：改为 `--repo DangoSys/buckyball`（上游是 PUBLIC，fork 的 GITHUB_TOKEN 可读；gh 免 token 也可读公共库） |
-| checkout 语义 | run 取的是 PR head（bb-verify.yml `Prepare persistent repo` 步 fetch `refs/pull/<N>/head`）；dsh-plugin 物料为本机 `cp -a` staging——两者均不依赖 fork main 同步上游 |
-| 会话/产物 | fork Actions → run → Artifacts (`dsh-sessions`) |
+| 环节                      | 方案 B（fork）实施                                                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 注册 runner               | 在 **fork 的** Settings → Runners，`--url https://github.com/<你的用户名>/buckyball`；label 必须精确 `cpu-server`（label 按仓库注册）                               |
+| workflow 提交位置         | fork 的 `.github/workflows/bb-verify.yml`；fork 的 Actions 页需手动启用 workflow                                                                                    |
+| secret `DEEPSEEK_API_KEY` | 配在 **fork** 仓库（secrets 按仓库隔离）                                                                                                                            |
+| PR 上下文                 | PR 在上游：改为 `--repo DangoSys/buckyball`（上游是 PUBLIC，fork 的 GITHUB_TOKEN 可读；gh 免 token 也可读公共库）                                                   |
+| checkout 语义             | run 取的是 PR head（bb-verify.yml `Prepare persistent repo` 步 fetch `refs/pull/<N>/head`）；dsh-plugin 物料为本机 `cp -a` staging——两者均不依赖 fork main 同步上游 |
+| 会话/产物                 | fork Actions → run → Artifacts (`dsh-sessions`)                                                                                                                     |
 
 历史裁决：原「dispatch 前先用网页 "Sync fork" 同步上游」前置已删除——bb-verify.yml 的
 dsh-plugin 走本机 `cp -a`、PR 内容走 `refs/pull/N/head`，均不依赖 fork main 同步上游。
@@ -311,16 +319,16 @@ bash ~/code/bb_work/dsh-plugin/packages/verify-runner/ci/bootstrap-persistent-ro
 
 脚本幂等（已存在的产物自动跳过），内部依次完成：
 
-| 步骤 | 2026-08-30 首构实测 | 说明 |
-| --- | --- | --- |
-| clone fork main → 持久化根 | 24s | origin 指向 fork，PR head 可直接 fetch |
-| `git submodule update --init --recursive` | ~50min | chipyard/firesim/rocket-chip/buddy-mlir(+llvm) 等大子模块；网络 reset 时重跑续传 |
-| `nix build` | 4.5s | nix store 已热 |
-| bbdev api venv（进 `bbdev/` 的 devShell） | 2:05 | shellHook 建 `bbdev/api/.venv`（pip 装 motia+iii-sdk，bbdev 脚本模式的 iii/motia 引擎依赖）；从 buckyball 根 devShell 不会建 |
-| bebop spike（进 `bebop/` 的 devShell） | ~6min | shellHook 克隆 riscv-isa-sim 到 `bebop/src/nodes/bemu/native/spike`（bemu Rust 构建硬依赖） |
-| `bbdev config --install` | 15s | 生成 `examples/chips/<chip>/configs/generated/` |
-| `bbdev compiler --build '--chip toy'` | 数十分钟级（冷树） | LLVM/MLIR/clang 源码构建到 `buddy-mlir/llvm/build` + `buddy-mlir/build/toy`；workload 构建的 CMake 硬依赖 |
-| `bbdev workload --build '--chip toy'` | 分钟级（冷树） | 产出 `bb-tests/output/toy/workloads/`（bemu batch 的搜索根） |
+| 步骤                                      | 2026-08-30 首构实测 | 说明                                                                                                                         |
+| ----------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| clone fork main → 持久化根                | 24s                 | origin 指向 fork，PR head 可直接 fetch                                                                                       |
+| `git submodule update --init --recursive` | ~50min              | chipyard/firesim/rocket-chip/buddy-mlir(+llvm) 等大子模块；网络 reset 时重跑续传                                             |
+| `nix build`                               | 4.5s                | nix store 已热                                                                                                               |
+| bbdev api venv（进 `bbdev/` 的 devShell） | 2:05                | shellHook 建 `bbdev/api/.venv`（pip 装 motia+iii-sdk，bbdev 脚本模式的 iii/motia 引擎依赖）；从 buckyball 根 devShell 不会建 |
+| bebop spike（进 `bebop/` 的 devShell）    | ~6min               | shellHook 克隆 riscv-isa-sim 到 `bebop/src/nodes/bemu/native/spike`（bemu Rust 构建硬依赖）                                  |
+| `bbdev config --install`                  | 15s                 | 生成 `examples/chips/<chip>/configs/generated/`                                                                              |
+| `bbdev compiler --build '--chip toy'`     | 数十分钟级（冷树）  | LLVM/MLIR/clang 源码构建到 `buddy-mlir/llvm/build` + `buddy-mlir/build/toy`；workload 构建的 CMake 硬依赖                    |
+| `bbdev workload --build '--chip toy'`     | 分钟级（冷树）      | 产出 `bb-tests/output/toy/workloads/`（bemu batch 的搜索根）                                                                 |
 
 ### 7.2 每 run 固化在 workflow 里的 provision 序列（增量）
 

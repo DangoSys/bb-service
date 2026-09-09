@@ -4,20 +4,20 @@ This repository is built on [DeepSeek Harness](https://github.com/deepseek-ai/de
 
 ## Plugins
 
-| Plugin | Description |
-| --- | --- |
-| [`env-builder`](packages/env-builder/) | Ephemeral environment directories and GitHub component install for Singularity |
-| [`env-sidebar`](packages/env-sidebar/) | Singularity Mode Environments sidebar replacing Workspaces |
-| [`hook-Zulip`](packages/hook-Zulip/) | Zulip outgoing webhook receiver |
-| [`hook-github`](packages/hook-github/) | Inbound GitHub webhook receiver |
-| [`pr-bot-path`](packages/pr-bot-path/) | Routing service for delivering messages to a GitHub PR comment or a bot session |
-| [`collaboration`](packages/collaboration/) | Open-source collaboration plugin (submodule) |
-| [`singularity`](packages/singularity/) | Singularity mode plugin (submodule) |
+| Plugin                                                   | Description                                                                                                       |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| [`env-builder`](packages/env-builder/)                   | Ephemeral environment directories and GitHub component install for Singularity                                    |
+| [`env-sidebar`](packages/env-sidebar/)                   | Singularity Mode Environments sidebar replacing Workspaces                                                        |
+| [`hook-Zulip`](packages/hook-Zulip/)                     | Zulip outgoing webhook receiver                                                                                   |
+| [`hook-github`](packages/hook-github/)                   | Inbound GitHub webhook receiver                                                                                   |
+| [`pr-bot-path`](packages/pr-bot-path/)                   | Routing service for delivering messages to a GitHub PR comment or a bot session                                   |
+| [`collaboration`](packages/collaboration/)               | Open-source collaboration plugin (submodule)                                                                      |
+| [`singularity`](packages/singularity/)                   | Singularity mode plugin (submodule)                                                                               |
 | [`workload-integration`](packages/workload-integration/) | Given a HuggingFace model link, builds an initial model-adaptation workload under Buckyball's `models/models/<X>` |
-| [`chip-designer`](packages/chip-designer/) | Buckyball new-chip design playbook bundle (read-only grounding/audit tools, `gh pr create` delivery) |
-| [`ball-designer`](packages/ball-designer/) | Buckyball new-ball design playbook bundle (read-only grounding/audit tools, `gh pr create` delivery) |
-| [`verify-runner`](packages/verify-runner/) | Buckyball PR verification runner bundle (bbdev submit/status/cancel + verification playbook) |
-| [`pr-reviewer`](packages/pr-reviewer/) | Buckyball PR pre-submission content-review bundle |
+| [`chip-designer`](packages/chip-designer/)               | Buckyball new-chip design playbook bundle (read-only grounding/audit tools, `gh pr create` delivery)              |
+| [`ball-designer`](packages/ball-designer/)               | Buckyball new-ball design playbook bundle (read-only grounding/audit tools, `gh pr create` delivery)              |
+| [`verify-runner`](packages/verify-runner/)               | Buckyball PR verification runner bundle (bbdev submit/status/cancel + verification playbook)                      |
+| [`pr-reviewer`](packages/pr-reviewer/)                   | Buckyball PR pre-submission content-review bundle                                                                 |
 
 ### Required environment
 

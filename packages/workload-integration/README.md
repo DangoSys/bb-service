@@ -12,10 +12,10 @@ Collected automatically by the repo-root `tools/scripts/install-all.sh` (bundle 
 
 ## Configuration
 
-| Key | Required | Default | Meaning |
-|---|---|---|---|
-| `repoPath` | yes | — | Absolute path of the local Buckyball checkout. The repository tools are path-confined inside it. |
-| `fetchTimeoutMs` | no | `30000` | HuggingFace Hub API timeout for `buckyball_model_info`. |
+| Key              | Required | Default | Meaning                                                                                          |
+| ---------------- | -------- | ------- | ------------------------------------------------------------------------------------------------ |
+| `repoPath`       | yes      | —       | Absolute path of the local Buckyball checkout. The repository tools are path-confined inside it. |
+| `fetchTimeoutMs` | no       | `30000` | HuggingFace Hub API timeout for `buckyball_model_info`.                                          |
 
 ## Security and side effects
 

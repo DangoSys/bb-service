@@ -22,11 +22,13 @@
 公共祖先 `e4d74bd`（add workload-integration bundle #3）。
 
 **上游侧（e4d74bd → packages/workload-integration）**：
+
 - `src/index.ts` 删 `repoPath` 配置项，`inject` 扩为 `['tools','systemPrompt','repos','envBuilder']`，新增 `selectedRepoPath()` 经 envBuilder 运行时解析仓库路径；`Config` 只剩 `fetchTimeoutMs`。
 - prompt.ts 小改：加"开始前 `env_ensure_component({name:"buckyball"})`"，步骤重编号；**仍是旧"三处注册"与旧 HANDOFF 口径**。
 - tools 签名 `config` 对象 → `repoPath: () => string` thunk；prettier 重排；删 build.sh；main 改 `lib/index.js`（去 outExtensions）；devDeps 改 link:。
 
 **本地侧（e4d74bd → feat 分支）**：
+
 - prompt.ts 大重写（+184 行）：三处注册→**两处注册**（chip 绑定划归 chip-designer bind 轮）、硬编码离散期望值 + fail-hard 两级判据、**证据清单模板（verify-runner 契约：stage/chip 必填、phase 即 PRE-FAIL、--model 声明行规则）**。
 - workload-audit.ts 大改（+254 行）：参数 `referenceArtifact` → `expectedSource`/`reproduceCommand`/`expectedSourceTracked`，新增 .gitignore 命中与四类必建文件检查。
 - index.ts 保留 `repoPath: z.string().required()`；tsdown 加 `.mjs` outExtensions；devDeps 用 `next` 系版本范围；repository.url 改 `harness.git`。

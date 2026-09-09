@@ -12,9 +12,9 @@ The plugin is installed by the repo-root `tools/scripts/install-all.sh`, which e
 
 ## Configuration
 
-| Key | Required | Default | Meaning |
-|---|---|---|---|
-| `repoPath` | yes | — | Absolute path of the local Buckyball checkout. All three tools are path-confined inside it. |
+| Key        | Required | Default | Meaning                                                                                     |
+| ---------- | -------- | ------- | ------------------------------------------------------------------------------------------- |
+| `repoPath` | yes      | —       | Absolute path of the local Buckyball checkout. All three tools are path-confined inside it. |
 
 ## Tools
 
