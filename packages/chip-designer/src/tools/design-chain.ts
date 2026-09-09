@@ -27,10 +27,10 @@ import { isFile, readTextFile, resolveInsideRepo } from './fs-util.ts'
 import { parseToml, tomlArray, tomlNumber, tomlString, tomlTable, type TomlTable } from './toml-mini.ts'
 
 /** Report one structural defect of the chain. */
-export type ProblemReport = (problem: string) => void
+type ProblemReport = (problem: string) => void
 
 /** One resolved core reference of a tile (`[[cores]]` row or `[coreTemplate]`). */
-export interface ChainCoreRef {
+interface ChainCoreRef {
   /** Resolved include target, relative to the repository root. */
   include: string
   /** `true` when the resolved include target is an existing file. */
@@ -61,7 +61,7 @@ export interface ChainTile {
 }
 
 /** Design-chain summary of one chip. */
-export interface ChainWalk {
+interface ChainWalk {
   /** Design TOML path relative to the repository root (set once it parsed). */
   path?: string
   nTiles?: number

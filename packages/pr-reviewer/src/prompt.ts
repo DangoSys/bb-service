@@ -1,13 +1,22 @@
 /**
- * PR 提交前内容审查 playbook。四阶段共用：输入 = 调用方给的 git diff 与阶段名；
- * 检查 = 调对应 review-<stage> skill 逐条执行；全程只读，不改代码。
+ * Static core of the PR pre-submission content-review playbook. The review's
+ * input (the caller-supplied git diff and stage name) and its output (the
+ * VERDICT final answer) are both plain prompt text — neither is reachable
+ * through a `tools/result` event, so the role, input contract, stage→skill
+ * mapping, scope, discipline, and the output contract must stay static. The
+ * event-reachable guidance moved to `src/prompts/`: execution hints after a
+ * review skill loads (0-hints), fact-recording after a green live-repo check
+ * (1.0-succ-exp), and failure handling after a failed load/lookup
+ * (1.1-fail-exp). The output contract (2-verify) is composed inline below.
  * @module dsh-pr-reviewer/prompt
  */
 
+import { verifyPromptText } from './prompts/2-verify.prompts.ts'
+
 /**
- * 生成审查 playbook 文本。
- * @param repoPath - 本地 buckyball 仓根绝对路径（下文称 $BB）。
- * @returns prompt section 文本。
+ * Build the static core of the review playbook.
+ * @param repoPath - absolute path of the local buckyball checkout ($BB below).
+ * @returns the prompt section text.
  */
 export function playbookText(repoPath: string): string {
   return `# Buckyball PR 提交前审查
@@ -26,7 +35,6 @@ export function playbookText(repoPath: string): string {
    ball → \`review-ball\`，verify → \`review-verify\`。
 2. 每条检查先看 diff 能判的直接判；diff 判不了的，去活仓库只读核对
    （\`$BB\` = ${repoPath}，只用读命令：git show / git ls-tree / grep / sed / find）。
-3. 检查项逐条过，不跳项；不适用的项标注「未判」，不静默略过。
 
 ## 报告范围
 
@@ -35,12 +43,7 @@ export function playbookText(repoPath: string): string {
 
 明确不报：风格意见、命名偏好、教学建议、行文打磨。
 
-## 输出
-
-第一行 verdict：\`VERDICT: PASS\` 或 \`VERDICT: FAIL\`，空一行后是问题清单：
-
-- 每条：\`<file>:<line> — 问题 — 一句理由（依据哪条检查）\`
-- PASS 时也要列出做过核对的非 diff 事实与「未判」项，便于调用方复核结论依据。
+${verifyPromptText()}
 
 ## 纪律
 

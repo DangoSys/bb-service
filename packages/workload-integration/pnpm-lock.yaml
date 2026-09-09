@@ -11,9 +11,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: link:../../thirdparty/deepseek-harness/vendor/cordis
         version: link:../../thirdparty/deepseek-harness/vendor/cordis
-      '@deepseek-ai/dsh-system-prompt':
-        specifier: link:../../thirdparty/deepseek-harness/packages/core/system-prompt
-        version: link:../../thirdparty/deepseek-harness/packages/core/system-prompt
+      '@deepseek-ai/dsh-llm':
+        specifier: link:../../thirdparty/deepseek-harness/packages/llm/llm
+        version: link:../../thirdparty/deepseek-harness/packages/llm/llm
       '@deepseek-ai/dsh-tools':
         specifier: link:../../thirdparty/deepseek-harness/packages/core/tools
         version: link:../../thirdparty/deepseek-harness/packages/core/tools

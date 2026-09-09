@@ -27,7 +27,7 @@ import { isAbsolute, join } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 
 /** Event tallies of one bdb.ndjson. */
-export interface BdbTally {
+interface BdbTally {
   lines: number
   itraceEvents: number
   mvinEvents: number

@@ -2,8 +2,11 @@
  * `buckyball_model_info` tool: fetch a HuggingFace model repo snapshot
  * (metadata + file list) via the Hub API.
  *
- * One endpoint (HF_ENDPOINT, default https://huggingface.co), one token
- * (HF_TOKEN), proxy vars (HTTPS_PROXY / ALL_PROXY / NO_PROXY). Any failure throws.
+ * One endpoint, one token. Each resolves explicitly: the config key
+ * (hfEndpoint / hfToken) wins when non-empty, otherwise the env var
+ * (HF_ENDPOINT / HF_TOKEN, kept for the headless CI profile), otherwise the
+ * default https://huggingface.co / no token. Proxy vars
+ * (HTTPS_PROXY / ALL_PROXY / NO_PROXY). Any failure throws.
  * @module dsh-workload-integration/tools/model-info
  */
 
@@ -32,6 +35,19 @@ function hfDispatcher(): Dispatcher {
 interface ModelInfoConfig {
   /** HuggingFace fetch timeout in milliseconds. */
   fetchTimeoutMs: number
+  /** HuggingFace Read token; wins over the HF_TOKEN env var when non-empty. */
+  hfToken?: string
+  /** HuggingFace API base URL; wins over the HF_ENDPOINT env var when non-empty. */
+  hfEndpoint?: string
+}
+
+/** Explicit credential/endpoint resolution: non-empty config key wins, then the env var. */
+function configValue(value: string | undefined, envName: string): string | undefined {
+  const trimmed = value?.trim()
+  if (trimmed) return trimmed
+  const envValue = process.env[envName]?.trim()
+  if (envValue) return envValue
+  return undefined
 }
 
 /**
@@ -66,7 +82,7 @@ async function fetchText(
   signal: AbortSignal,
   dispatcher: Dispatcher,
 ): Promise<string> {
-  const token = process.env.HF_TOKEN
+  const token = configValue(config.hfToken, 'HF_TOKEN')
   const response = await undiciFetch(url, {
     dispatcher,
     signal: AbortSignal.any([signal, AbortSignal.timeout(config.fetchTimeoutMs)]),
@@ -75,7 +91,8 @@ async function fetchText(
   if (response.status === 401) {
     throw new Error(
       `HuggingFace returned 401 Authentication required for ${url}: ` +
-        'export HF_TOKEN (a Read token) in the dsh launch environment and retry',
+        'set the hfToken config key of tool-workload-integration (a Read token) ' +
+        'or export HF_TOKEN in the dsh launch environment, then retry',
     )
   }
   if (response.status === 404) throw new Error(`not found on HuggingFace: ${url}`)
@@ -93,7 +110,7 @@ export function defineModelInfoTool(config: ModelInfoConfig) {
     name: 'buckyball_model_info',
     description:
       '拉取 HuggingFace 模型仓库的 metadata 与文件清单（Hub API）。接受完整 URL 或裸 model id；' +
-      '请求发往 HF_ENDPOINT（默认 https://huggingface.co）。',
+      '请求发往配置 hfEndpoint 或 HF_ENDPOINT（默认 https://huggingface.co）。',
     parameters: {
       model: {
         type: 'string',
@@ -108,7 +125,7 @@ export function defineModelInfoTool(config: ModelInfoConfig) {
     async execute(args, exec) {
       const id = parseModelId(args.model)
       if (!id || id.includes('..')) throw new Error(`cannot parse a HuggingFace model id from: ${args.model}`)
-      const endpoint = (process.env.HF_ENDPOINT ?? 'https://huggingface.co').replace(/\/+$/, '')
+      const endpoint = (configValue(config.hfEndpoint, 'HF_ENDPOINT') ?? 'https://huggingface.co').replace(/\/+$/, '')
       // Built per call so a bad proxy scheme fails this tool call, not plugin load.
       const dispatcher = hfDispatcher()
 

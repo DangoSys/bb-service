@@ -73,7 +73,7 @@ interface AuditCheck {
  * does not deepen the per-slot row count (every shared bank is the same
  * `SramBank` with `bankEntries` rows).
  */
-export interface CapacityRegion {
+interface CapacityRegion {
   /** Region / tensor name (identifies the row in the report). */
   region: string
   /** Element count of the region. */
@@ -97,7 +97,7 @@ export interface CapacityRegion {
 }
 
 /** One `capacity:` block of the manifest: one core, its regions, its peak. */
-export interface CapacityBlock {
+interface CapacityBlock {
   /** Core package (`examples/cores/<core>`) whose private pool is judged. */
   core: string
   /** Peak number of simultaneously live bank spans (`Σ concurrent·cols`). */

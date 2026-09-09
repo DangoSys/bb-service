@@ -62,7 +62,11 @@ export function bindingCheck(context, repoRoot) {
   const manifest = parseManifest(context.body)
   const filePaths = (context.files ?? []).map(f => f.path)
   if (!hasModelWriteSet(filePaths, manifest.changeRegion)) {
-    return { verdict: '豁免：无模型写集', detail: 'diff 未触及 ModelTest/build.py，也无「MODEL_LAYOUT 提及 + bbdev gitlink 移动」的组合写集——清单 change list 的单点子串只是提及（提到≠写了）' }
+    return {
+      verdict: '豁免：无模型写集',
+      detail:
+        'diff 未触及 ModelTest/build.py，也无「MODEL_LAYOUT 提及 + bbdev gitlink 移动」的组合写集——清单 change list 的单点子串只是提及（提到≠写了）',
+    }
   }
 
   const layout = readModelLayoutKeys(repoRoot)
@@ -74,8 +78,10 @@ export function bindingCheck(context, repoRoot) {
     const layoutDir = layout[model]
     return {
       modelLayout: layoutDir !== undefined,
-      archsLayout: layoutDir !== undefined && chip !== undefined
-        && existsSync(`${repoRoot}/${archsLayoutRelPath(chip, layoutDir)}`),
+      archsLayout:
+        layoutDir !== undefined &&
+        chip !== undefined &&
+        existsSync(`${repoRoot}/${archsLayoutRelPath(chip, layoutDir)}`),
       buildPy: Object.hasOwn(buildModels, model),
     }
   }
@@ -92,11 +98,12 @@ export function bindingCheck(context, repoRoot) {
   if (declared.length > 0 && chip !== undefined && !existsSync(`${repoRoot}/${chipLayoutRootRelPath(chip)}`)) {
     return {
       verdict: 'PRE-FAIL',
-      detail: `上游布局缺失：检出树无 ${chipLayoutRootRelPath(chip)} 整目录`
-        + `（e2e 子模块只有部分 chip；archs/buckyball/CMakeLists.txt 对该情形 FATAL_ERROR——现查：`
-        + `ls "$BB/bb-tests/workloads/src/ModelTest/e2e/models/archs/buckyball"）`
-        + `——清单声明的模型 ${declared.map(d => d.model).join(',')} 在 chip=${chip} 上物理不可构建，`
-        + '不是绑定遗漏，也不是本 PR 的回归',
+      detail:
+        `上游布局缺失：检出树无 ${chipLayoutRootRelPath(chip)} 整目录` +
+        `（e2e 子模块只有部分 chip；archs/buckyball/CMakeLists.txt 对该情形 FATAL_ERROR——现查：` +
+        `ls "$BB/bb-tests/workloads/src/ModelTest/e2e/models/archs/buckyball"）` +
+        `——清单声明的模型 ${declared.map(d => d.model).join(',')} 在 chip=${chip} 上物理不可构建，` +
+        '不是绑定遗漏，也不是本 PR 的回归',
     }
   }
 
@@ -107,9 +114,9 @@ export function bindingCheck(context, repoRoot) {
   if (partial.length > 0) {
     return {
       verdict: 'PRE-FAIL',
-      detail: `注册残缺（三者不齐）：${partial.map(d =>
-        `${d.model}(MODEL_LAYOUT=${yn(d.modelLayout)} archs=${yn(d.archsLayout)} build.py=${yn(d.buildPy)})`,
-      ).join('；')}`,
+      detail: `注册残缺（三者不齐）：${partial
+        .map(d => `${d.model}(MODEL_LAYOUT=${yn(d.modelLayout)} archs=${yn(d.archsLayout)} build.py=${yn(d.buildPy)})`)
+        .join('；')}`,
     }
   }
 
@@ -117,8 +124,9 @@ export function bindingCheck(context, repoRoot) {
   if (bound.length > 0) {
     return {
       verdict: '覆盖必做',
-      detail: `已绑定模型：${bound.map(d => `${d.model}→stem ${buildModels[d.model]}`).join('；')}`
-        + '——build/probe 不过即 FAIL，零执行覆盖不得 PASS',
+      detail:
+        `已绑定模型：${bound.map(d => `${d.model}→stem ${buildModels[d.model]}`).join('；')}` +
+        '——build/probe 不过即 FAIL，零执行覆盖不得 PASS',
     }
   }
 
@@ -133,8 +141,11 @@ export function bindingCheck(context, repoRoot) {
     for (const match of manifest.changeRegion.matchAll(/archs\/buckyball\/([\w-]+)\/([\w-]+)/g)) {
       const [, c, dir] = match
       const key = Object.keys(layout).find(k => layout[k] === dir)
-      if (key !== undefined && Object.hasOwn(buildModels, key)
-        && existsSync(`${repoRoot}/${archsLayoutRelPath(c, dir)}`)) {
+      if (
+        key !== undefined &&
+        Object.hasOwn(buildModels, key) &&
+        existsSync(`${repoRoot}/${archsLayoutRelPath(c, dir)}`)
+      ) {
         if (writesBinding(filePaths)) {
           return {
             verdict: 'PRE-FAIL',
@@ -154,9 +165,10 @@ export function bindingCheck(context, repoRoot) {
 
   return {
     verdict: '豁免：模型未绑定',
-    detail: declared.length === 0
-      ? '有模型写集但清单未声明 --model，且检出树无三源齐备的未声明绑定'
-      : `清单声明模型 ${declared.map(d => d.model).join(',')} 在 chip=${chip ?? '?'} 三源俱无（绑定尚未交付）`,
+    detail:
+      declared.length === 0
+        ? '有模型写集但清单未声明 --model，且检出树无三源齐备的未声明绑定'
+        : `清单声明模型 ${declared.map(d => d.model).join(',')} 在 chip=${chip ?? '?'} 三源俱无（绑定尚未交付）`,
   }
 }
 
@@ -164,7 +176,10 @@ const yn = b => (b ? 'Y' : 'N')
 
 function main() {
   const { context: contextPath, repoRoot } = requireArgs(
-    'usage: binding-check.mjs --context <pr-context.json> --repo-root <dir>', '--context', '--repo-root')
+    'usage: binding-check.mjs --context <pr-context.json> --repo-root <dir>',
+    '--context',
+    '--repo-root',
+  )
   const { verdict, detail } = bindingCheck(loadPrContext(contextPath), repoRoot)
   console.log('[binding]')
   console.log(verdict === 'PRE-FAIL' ? `  PRE-FAIL: ${detail}` : `  ${verdict} — ${detail}`)

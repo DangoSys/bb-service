@@ -64,11 +64,14 @@ import { isMain, loadPrContext, parseManifest, requireArgs, valueOf, DECOR, PROB
  */
 const EVIDENCE_PATTERNS = {
   probe: new RegExp(
-    `${valueOf('probe-evidence').source}`
-    + '`?\\s+cycles=(\\d+|none)(?:\\s*\\(instrument-not-applicable\\))?`?\\s*$', 'gm'),
+    `${valueOf('probe-evidence').source}` + '`?\\s+cycles=(\\d+|none)(?:\\s*\\(instrument-not-applicable\\))?`?\\s*$',
+    'gm',
+  ),
   pmc: new RegExp(
-    `${valueOf('pmc-evidence').source}`
-    + '`?\\s+calls=(\\d+)\\s+elapsed_avg=([\\d.]+)\\s+elapsed_max=([\\d.]+)\\s+elapsed_min=([\\d.]+)`?\\s*$', 'gm'),
+    `${valueOf('pmc-evidence').source}` +
+      '`?\\s+calls=(\\d+)\\s+elapsed_avg=([\\d.]+)\\s+elapsed_max=([\\d.]+)\\s+elapsed_min=([\\d.]+)`?\\s*$',
+    'gm',
+  ),
 }
 
 /** Any line that TRIES to be an evidence line — used to shout about the ones
@@ -78,9 +81,7 @@ const LOOSE_EVIDENCE = new RegExp(`${DECOR}(?:probe|pmc)-evidence\\s*[:：][^\\n
 /** `<chip>/<stem>` or bare `<stem>` → its scope and its stem. */
 function splitTarget(target) {
   const slash = target.lastIndexOf('/')
-  return slash === -1
-    ? { chip: null, stem: target }
-    : { chip: target.slice(0, slash), stem: target.slice(slash + 1) }
+  return slash === -1 ? { chip: null, stem: target } : { chip: target.slice(0, slash), stem: target.slice(slash + 1) }
 }
 
 /**
@@ -93,15 +94,21 @@ function splitTarget(target) {
 function evidenceTimeline(context) {
   const docs = [
     ...(context.comments ?? []).map((c, i) => ({
-      body: c?.body ?? '', at: c?.createdAt, face: `comment[${i}]`, seq: i,
+      body: c?.body ?? '',
+      at: c?.createdAt,
+      face: `comment[${i}]`,
+      seq: i,
     })),
     ...(context.reviews ?? []).map((r, i) => ({
-      body: r?.body ?? '', at: r?.submittedAt, face: `review[${i}]`, seq: (context.comments ?? []).length + i,
+      body: r?.body ?? '',
+      at: r?.submittedAt,
+      face: `review[${i}]`,
+      seq: (context.comments ?? []).length + i,
     })),
   ]
   const undated = docs.filter(d => Number.isNaN(Date.parse(d.at ?? ''))).length
   const stamp = d => (Number.isNaN(Date.parse(d.at ?? '')) ? Number.NEGATIVE_INFINITY : Date.parse(d.at))
-  return { docs: docs.sort((a, b) => (stamp(a) - stamp(b)) || (a.seq - b.seq)), undated }
+  return { docs: docs.sort((a, b) => stamp(a) - stamp(b) || a.seq - b.seq), undated }
 }
 
 /**
@@ -183,9 +190,16 @@ export function probeLoopCheck(context) {
   const stem = manifest.perf
   if (stem === undefined) {
     return {
-      applicable: false, stem: null, phase: manifest.phase ?? null, instrument: null,
-      prevFound: false, prevCycles: null, prevSentinel: false, prevPmc: null,
-      prevBudget: 'unknown', note: '清单未声明 perf: <stem>，非性能轮，不查',
+      applicable: false,
+      stem: null,
+      phase: manifest.phase ?? null,
+      instrument: null,
+      prevFound: false,
+      prevCycles: null,
+      prevSentinel: false,
+      prevPmc: null,
+      prevBudget: 'unknown',
+      note: '清单未声明 perf: <stem>，非性能轮，不查',
     }
   }
   const instrument = manifest.phase === 'rtl' ? 'pmc' : 'probe'
@@ -199,46 +213,50 @@ export function probeLoopCheck(context) {
   const probeHit = instrument === 'probe' ? probeBase.hit : null
   const pmcHit = instrument === 'pmc' ? pmcBase.hit : null
   const sentinel = probeHit !== null && probeHit.groups[2] === 'none'
-  const prevFound = instrument === 'pmc' ? pmcHit !== null : (probeHit !== null && !sentinel)
+  const prevFound = instrument === 'pmc' ? pmcHit !== null : probeHit !== null && !sentinel
   // The instrument's own reading only: the other instrument's number stays in
   // the note as a reference line and never occupies a comparison field, so no
   // consumer can mistake one quantity for the other.
-  const prevCycles = probeHit === null
-    ? null
-    : (probeHit.groups[2] === 'none' ? 'none' : Number(probeHit.groups[2]))
-  const prevPmc = pmcHit === null
-    ? null
-    : {
-      calls: Number(pmcHit.groups[2]),
-      avg: Number(pmcHit.groups[3]),
-      max: Number(pmcHit.groups[4]),
-      min: Number(pmcHit.groups[5]),
-      line: pmcHit.line,
-    }
+  const prevCycles = probeHit === null ? null : probeHit.groups[2] === 'none' ? 'none' : Number(probeHit.groups[2])
+  const prevPmc =
+    pmcHit === null
+      ? null
+      : {
+          calls: Number(pmcHit.groups[2]),
+          avg: Number(pmcHit.groups[3]),
+          max: Number(pmcHit.groups[4]),
+          min: Number(pmcHit.groups[5]),
+          line: pmcHit.line,
+        }
   const base = instrument === 'pmc' ? pmcBase : probeBase
   const baseHit = instrument === 'pmc' ? pmcHit : probeHit
   const otherHit = instrument === 'pmc' ? probeBase.hit : pmcBase.hit
   const otherName = instrument === 'pmc' ? 'probe-evidence' : 'pmc-evidence'
-  const otherWhy = instrument === 'pmc'
-    ? '——cycles 与本相位的 elapsed_avg 不同量，只作参考，不作对照基'
-    : '——本相位仪器是 probe（rtl 才用 pmc），只作参考，不作对照基'
+  const otherWhy =
+    instrument === 'pmc'
+      ? '——cycles 与本相位的 elapsed_avg 不同量，只作参考，不作对照基'
+      : '——本相位仪器是 probe（rtl 才用 pmc），只作参考，不作对照基'
   // The budget is a probe-instrument fact: the rtl (pmc) phase generates no probe
   // pair at all, so it has no budget to compare — reporting `unknown` there would
   // make the playbook's 「预算不可比」 branch fire on every rtl perf round and
   // silently disable that instrument's whole comparison channel.
-  const prevBudget = instrument === 'pmc'
-    ? '不适用（pmc 仪器无 probe 预算）'
-    : (baseHit === null ? 'unknown' : budgetOf(baseHit.doc.body, stem))
-  const malformed = collectMalformed(docs, stem, [
-    ...probeHits.eligible, ...probeHits.foreign, ...pmcHits.eligible, ...pmcHits.foreign,
-  ].map(h => h.line))
+  const prevBudget =
+    instrument === 'pmc'
+      ? '不适用（pmc 仪器无 probe 预算）'
+      : baseHit === null
+        ? 'unknown'
+        : budgetOf(baseHit.doc.body, stem)
+  const malformed = collectMalformed(
+    docs,
+    stem,
+    [...probeHits.eligible, ...probeHits.foreign, ...pmcHits.eligible, ...pmcHits.foreign].map(h => h.line),
+  )
 
   const phaseText = manifest.phase ?? '无（v1 基线）'
-  const instrumentText = instrument === 'pmc'
-    ? 'pmc-evidence.elapsed_avg（rtl 仪器）'
-    : 'probe-evidence.cycles'
+  const instrumentText = instrument === 'pmc' ? 'pmc-evidence.elapsed_avg（rtl 仪器）' : 'probe-evidence.cycles'
   const scan = `perf=${stem}（phase=${phaseText}，仪器=${instrumentText}）：comments∪reviews 共 ${docs.length} 条里`
-  const stamp = hit => `${hit.doc.face}${Number.isNaN(Date.parse(hit.doc.at ?? '')) ? '，无时间戳（按最旧排）' : ` @ ${hit.doc.at}`}`
+  const stamp = hit =>
+    `${hit.doc.face}${Number.isNaN(Date.parse(hit.doc.at ?? '')) ? '，无时间戳（按最旧排）' : ` @ ${hit.doc.at}`}`
 
   // Head clause: what the lookup settled on.
   const head = sentinel
@@ -256,17 +274,17 @@ export function probeLoopCheck(context) {
     instrument === 'probe' && !PROBE_PHASES.has(manifest.phase)
       ? `注意 phase=${phaseText} 不在消费 probe 行的相位白名单 ${[...PROBE_PHASES].map(p => p ?? '无 phase').join('/')} 内（validate-manifest 应已 PRE-FAIL）`
       : '',
-    base.superseded > 0
-      ? `${base.superseded} 条更新但未标 chip 的同 stem 行按 chip 维度优先规则未采用`
-      : '',
+    base.superseded > 0 ? `${base.superseded} 条更新但未标 chip 的同 stem 行按 chip 维度优先规则未采用` : '',
     foreign.length === 0
       ? ''
       : `${foreign.length} 条同 stem 取证行标的是别的 chip（${foreign.map(h => h.line).join(' | ')}），不属本清单的对照基，已排除`,
-    baseHit === null ? '' : (instrument === 'pmc'
-      ? 'prev-budget=不适用（rtl 相位没有 probe 步骤，预算维度不参与对账）'
-      : (prevBudget === 'unknown'
-        ? '上轮预算未在其回贴的 probe: 声明行里出现 → prev-budget=unknown'
-        : `上轮预算 ${prevBudget}min`)),
+    baseHit === null
+      ? ''
+      : instrument === 'pmc'
+        ? 'prev-budget=不适用（rtl 相位没有 probe 步骤，预算维度不参与对账）'
+        : prevBudget === 'unknown'
+          ? '上轮预算未在其回贴的 probe: 声明行里出现 → prev-budget=unknown'
+          : `上轮预算 ${prevBudget}min`,
     undated > 0 ? `${undated} 条历史无时间戳，按最旧处理` : '',
     malformed.length > 0
       ? `${malformed.length} 条同 stem 取证行拼写不合规范（严格式 probe-evidence: <stem> cycles=<N> / pmc-evidence: <stem> calls=<n> elapsed_avg=<x> elapsed_max=<y> elapsed_min=<z>）未作对照基：${malformed.join(' | ')}`
@@ -288,8 +306,7 @@ export function probeLoopCheck(context) {
 }
 
 function main() {
-  const { context: contextPath } = requireArgs(
-    'usage: probe-loop-check.mjs --context <pr-context.json>', '--context')
+  const { context: contextPath } = requireArgs('usage: probe-loop-check.mjs --context <pr-context.json>', '--context')
   const r = probeLoopCheck(loadPrContext(contextPath))
   console.log('[perf-gate]')
   console.log(`  applicable: ${r.applicable}`)
@@ -299,15 +316,21 @@ function main() {
   }
   console.log(`  perf: ${r.stem}`)
   console.log(`  phase: ${r.phase ?? '无（v1 基线）'}`)
-  console.log(`  instrument: ${r.instrument === 'pmc' ? 'pmc（对照基=elapsed_avg；rtl 相位）' : 'probe（对照基=cycles）'}`)
+  console.log(
+    `  instrument: ${r.instrument === 'pmc' ? 'pmc（对照基=elapsed_avg；rtl 相位）' : 'probe（对照基=cycles）'}`,
+  )
   console.log(`  prev-found: ${r.prevFound}`)
   // Every key is printed on every round — the block's shape does not depend on
   // the instrument, only the values do. The non-applicable instrument's key
   // reads （无）: its line, if one exists, is in the note as a reference and
   // never as a base, so no consumer can pick a number up by accident.
-  console.log(`  prev-cycles: ${r.prevCycles === null ? '（无）' : (r.prevCycles === 'none' ? 'none（零事件哨兵：仪器不适用）' : r.prevCycles)}`)
+  console.log(
+    `  prev-cycles: ${r.prevCycles === null ? '（无）' : r.prevCycles === 'none' ? 'none（零事件哨兵：仪器不适用）' : r.prevCycles}`,
+  )
   console.log(`  prev-sentinel: ${r.prevSentinel}`)
-  console.log(`  prev-pmc: ${r.prevPmc === null ? '（无）' : JSON.stringify({ calls: r.prevPmc.calls, avg: r.prevPmc.avg, max: r.prevPmc.max, min: r.prevPmc.min })}`)
+  console.log(
+    `  prev-pmc: ${r.prevPmc === null ? '（无）' : JSON.stringify({ calls: r.prevPmc.calls, avg: r.prevPmc.avg, max: r.prevPmc.max, min: r.prevPmc.min })}`,
+  )
   console.log(`  prev-elapsed-avg: ${r.prevPmc === null ? '（无）' : r.prevPmc.avg}`)
   console.log(`  prev-budget: ${r.prevBudget}`)
   // The reading the playbook needs spelled out: 「no comparison base」 and

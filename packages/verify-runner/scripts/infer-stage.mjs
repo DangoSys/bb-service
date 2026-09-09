@@ -60,9 +60,9 @@ export function voteOfPath(path) {
  * `compilerTouched` and never re-decides it here.
  */
 export function touchesCompilerWriteSet(filePaths) {
-  return filePaths.some(path =>
-    /^examples\/balls\/[^/]+\/compiler\//.test(path)
-    || /^examples\/cores\/[^/]+\/compiler\//.test(path))
+  return filePaths.some(
+    path => /^examples\/balls\/[^/]+\/compiler\//.test(path) || /^examples\/cores\/[^/]+\/compiler\//.test(path),
+  )
 }
 
 export function inferStage(files, declared) {
@@ -89,8 +89,7 @@ export function inferStage(files, declared) {
 }
 
 function main() {
-  const { context: contextPath } = requireArgs(
-    'usage: infer-stage.mjs --context <pr-context.json>', '--context')
+  const { context: contextPath } = requireArgs('usage: infer-stage.mjs --context <pr-context.json>', '--context')
   const context = loadPrContext(contextPath)
   const declared = parseManifest(context.body).stage
   const result = inferStage(context.files ?? [], declared)
@@ -103,9 +102,11 @@ function main() {
   // The scope of the judgment is stated on the injected line itself: this is a
   // PR-cumulative write-set verdict, not a per-round one, and a round that
   // touches nothing this time still inherits it.
-  console.log(`  compilerTouched: ${result.compilerTouched}`
-    + `（PR 级判定：本 PR 累计写集是否触及 ball/core 的 compiler/**，非本轮级——`
-    + `plan 对本轮会消费编译器产物的相位据此前置 config install → compiler build）`)
+  console.log(
+    `  compilerTouched: ${result.compilerTouched}` +
+      `（PR 级判定：本 PR 累计写集是否触及 ball/core 的 compiler/**，非本轮级——` +
+      `plan 对本轮会消费编译器产物的相位据此前置 config install → compiler build）`,
+  )
 }
 
 if (isMain(import.meta.url)) {

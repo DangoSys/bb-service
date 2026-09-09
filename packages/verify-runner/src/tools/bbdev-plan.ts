@@ -120,7 +120,7 @@ function readKernelModels(repoPath: string | undefined): ReadonlySet<string> {
 const PROBE_PHASES: ReadonlySet<string> = new Set(['c-bemu', 'bind'])
 
 /** One ordered plan step: exactly what `buckyball_bbdev_submit` consumes. */
-export interface PlanStep {
+interface PlanStep {
   seq: number
   command: string
   operation: string
@@ -129,21 +129,21 @@ export interface PlanStep {
 }
 
 /** One batch lane that exists upstream but not for this chip. */
-export interface SkippedLane {
+interface SkippedLane {
   lane: string
   toml: string
   reason: string
 }
 
 /** One probe declaration the plan did NOT turn into a sim+analysis pair. */
-export interface SkippedProbe {
+interface SkippedProbe {
   stem: string
   minutes?: number
   reason: string
 }
 
 /** The plan tool's whole answer: the ordered sequence plus the pruned lanes. */
-export interface PlanResult {
+interface PlanResult {
   steps: PlanStep[]
   skippedLanes: SkippedLane[]
   /**
@@ -158,7 +158,7 @@ export interface PlanResult {
 }
 
 /** One probe declaration of the evidence manifest (`probe: <stem> <分钟>`). */
-export interface ProbeDecl {
+interface ProbeDecl {
   stem: string
   minutes: number
 }
@@ -195,7 +195,7 @@ function validateProbeDeclarations(probes: unknown): ProbeDecl[] | undefined {
   })
 }
 
-export interface PlanInput {
+interface PlanInput {
   stage: string
   phase?: string
   layer?: string
@@ -252,7 +252,7 @@ function batchToml(chip: string, backend: string, test: string): string {
  * commands are pruned against `repoPath` when it is given (the tool always
  * gives it).
  */
-export function buildVerificationPlan(input: PlanInput, repoPath?: string): PlanResult {
+function buildVerificationPlan(input: PlanInput, repoPath?: string): PlanResult {
   const { stage, phase, chip, perf, compilerTouched } = input
   const layer = input.layer ?? 'merge'
   const stems = input.stems ?? []

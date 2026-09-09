@@ -149,11 +149,9 @@ const FUNCT7_MAX = 127
 /**
  * isa.h enable-field decode: funct7[6:4] → the 3-bit string and its legend
  * label (000=none, 001=1rd, 010=1wr, 011=1rd+1wr, 100=2rd+1wr, 101..111 =
- * reserved extended opcode space, treated as none). Canonical single
- * implementation of the legend — ball-audit.ts consumes it through this
- * export instead of re-typing the decode.
+ * reserved extended opcode space, treated as none).
  */
-export function decodeEnableBits(funct7: number): { bits: string; label: string } {
+function decodeEnableBits(funct7: number): { bits: string; label: string } {
   if (!Number.isInteger(funct7) || funct7 < 0 || funct7 > FUNCT7_MAX) {
     throw new Error(`funct7 ${funct7} is outside the 7-bit CUSTOM_3 range 0..${FUNCT7_MAX}`)
   }

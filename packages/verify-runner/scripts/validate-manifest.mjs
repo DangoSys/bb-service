@@ -83,7 +83,9 @@ export function validateManifest(context, repoRoot) {
   } else if (!existsSync(`${repoRoot}/examples/chips/${manifest.chip}`)) {
     // Chips live in examples/chips/<c> only; examples/cores/<c> is a CORE and was
     // previously accepted here, which let a core name pass as a chip.
-    errors.push(`清单声明的 chip "${manifest.chip}" 在检出树不存在（examples/chips/${manifest.chip} 无实物；examples/cores/ 下同名目录是 core，不算 chip）`)
+    errors.push(
+      `清单声明的 chip "${manifest.chip}" 在检出树不存在（examples/chips/${manifest.chip} 无实物；examples/cores/ 下同名目录是 core，不算 chip）`,
+    )
   }
 
   if (manifest.stage !== undefined && Object.hasOwn(STAGE_PHASES, manifest.stage)) {
@@ -155,7 +157,9 @@ export function validateManifest(context, repoRoot) {
       const value = line.match(rule.value)
       if (value !== null && /[<>]/.test(value[1])) {
         templateHit[name] = true
-        errors.push(`${name} 清单模板未填（第 ${i + 1} 行）：${line.trim()}（\`<stem>\` 是模板占位符，须替换为本轮实际的 binary stem）`)
+        errors.push(
+          `${name} 清单模板未填（第 ${i + 1} 行）：${line.trim()}（\`<stem>\` 是模板占位符，须替换为本轮实际的 binary stem）`,
+        )
       } else if (!rule.strict.test(line)) {
         errors.push(`${name} 语法非法（第 ${i + 1} 行）：${line.trim()}（须为 ${rule.shape}）`)
       }
@@ -169,7 +173,9 @@ export function validateManifest(context, repoRoot) {
   // 天然不进这条门，也不进 models[]。
   for (const [i, line] of lines.entries()) {
     if (!MODEL_ATTEMPT.test(line) || MODEL_DECL.test(line)) continue
-    errors.push(`--model 语法非法（第 ${i + 1} 行）：${line.trim()}（声明行须整行为 \`--model <模型键>\`，一个模型一行；\`<…>\` 占位没填、行内挂说明或在命令里提一句都不是声明形态）`)
+    errors.push(
+      `--model 语法非法（第 ${i + 1} 行）：${line.trim()}（声明行须整行为 \`--model <模型键>\`，一个模型一行；\`<…>\` 占位没填、行内挂说明或在命令里提一句都不是声明形态）`,
+    )
   }
 
   // probe 行的相位白名单：只有会消费 probe 步骤的相位（c-bemu、bind、无 phase
@@ -184,7 +190,9 @@ export function validateManifest(context, repoRoot) {
     const legal = [...PROBE_PHASES].map(p => p ?? '无 phase').join('/')
     // Placeholder stems already carry their own verdict above.
     for (const p of manifest.probes.filter(p => !/[<>]/.test(p.stem))) {
-      errors.push(`probe 声明落在不消费它的相位（phase=${manifest.phase}）：${p.stem} ${p.minutes}min 一轮也不会跑（probe 行白名单相位 ${legal}），要么删掉 probe: 行要么改用会产 probe 的相位`)
+      errors.push(
+        `probe 声明落在不消费它的相位（phase=${manifest.phase}）：${p.stem} ${p.minutes}min 一轮也不会跑（probe 行白名单相位 ${legal}），要么删掉 probe: 行要么改用会产 probe 的相位`,
+      )
     }
   } else if (baselineNoModels) {
     const dead = [
@@ -192,7 +200,9 @@ export function validateManifest(context, repoRoot) {
       ...(manifest.perf === undefined || templateHit.perf ? [] : [`perf: ${manifest.perf}`]),
     ]
     if (dead.length > 0) {
-      errors.push(`probe/perf 声明在无 models 的基线轮不落地（${dead.join('、')}）：无 phase 基线的 probe 步骤只随 --model 声明追加，本轮没有 models，取证与对照基一轮也不产——要么补 --model 声明，要么删掉这些行`)
+      errors.push(
+        `probe/perf 声明在无 models 的基线轮不落地（${dead.join('、')}）：无 phase 基线的 probe 步骤只随 --model 声明追加，本轮没有 models，取证与对照基一轮也不产——要么补 --model 声明，要么删掉这些行`,
+      )
     }
   }
 
@@ -210,10 +220,14 @@ export function validateManifest(context, repoRoot) {
       // 无 phase + 无 models 的 perf 轮已由「不落地」条款整句判死（上面），这里不
       // 再叠一条派生的「缺同 stem probe 行」（同一根因只报一次，同 templateHit 先例）。
       if (!probed && !baselineNoModels) {
-        errors.push(`perf 声明的 stem ${manifest.perf} 没有对应的 probe: 声明（${manifest.phase ?? '无 phase'} 轮的 cycles 取证只来自 probe 步骤，对照基与 delta 无从可判）`)
+        errors.push(
+          `perf 声明的 stem ${manifest.perf} 没有对应的 probe: 声明（${manifest.phase ?? '无 phase'} 轮的 cycles 取证只来自 probe 步骤，对照基与 delta 无从可判）`,
+        )
       }
     } else {
-      errors.push(`perf 声明落在 phase=${manifest.phase} 轮：该相位既不产 probe-evidence 也不产 pmc-evidence，性能对照基无从产生`)
+      errors.push(
+        `perf 声明落在 phase=${manifest.phase} 轮：该相位既不产 probe-evidence 也不产 pmc-evidence，性能对照基无从产生`,
+      )
     }
   }
 
@@ -242,7 +256,9 @@ export function validateManifest(context, repoRoot) {
     }
     for (const e of manifest.ballExpects) {
       if (!testSet.has(e.stem)) {
-        errors.push(`ball-expect 声明的 stem ${e.stem} 不在本轮测试集（probe:/perf: 声明与声明模型的 build.py run stem：${testSet.size > 0 ? [...testSet].join(', ') : '空'}）：落点期望没有对应的 probe 步骤，零事件分级无从判起`)
+        errors.push(
+          `ball-expect 声明的 stem ${e.stem} 不在本轮测试集（probe:/perf: 声明与声明模型的 build.py run stem：${testSet.size > 0 ? [...testSet].join(', ') : '空'}）：落点期望没有对应的 probe 步骤，零事件分级无从判起`,
+        )
       }
     }
   }
@@ -252,7 +268,10 @@ export function validateManifest(context, repoRoot) {
 
 function main() {
   const { context: contextPath, repoRoot } = requireArgs(
-    'usage: validate-manifest.mjs --context <pr-context.json> --repo-root <dir>', '--context', '--repo-root')
+    'usage: validate-manifest.mjs --context <pr-context.json> --repo-root <dir>',
+    '--context',
+    '--repo-root',
+  )
   const { manifest, errors } = validateManifest(loadPrContext(contextPath), repoRoot)
   console.log('[manifest]')
   if (errors.length > 0) {
@@ -260,13 +279,13 @@ function main() {
     return
   }
   const phase = manifest.phase ?? '无（v1 全批验收基线，仅成本更高，结论注明）'
-  const probes = manifest.probes.length === 0
-    ? '无'
-    : manifest.probes.map(p => `${p.stem} ${p.minutes}min`).join(', ')
-  console.log(`  OK: stage=${manifest.stage} chip=${manifest.chip} phase=${phase}`
-    + ` round=${manifest.round ?? '无'} probe=${probes}`
-    + ` perf=${manifest.perf ?? '无'}`
-    + (manifest.models.length > 0 ? ` models=${manifest.models.join(',')}` : ''))
+  const probes = manifest.probes.length === 0 ? '无' : manifest.probes.map(p => `${p.stem} ${p.minutes}min`).join(', ')
+  console.log(
+    `  OK: stage=${manifest.stage} chip=${manifest.chip} phase=${phase}` +
+      ` round=${manifest.round ?? '无'} probe=${probes}` +
+      ` perf=${manifest.perf ?? '无'}` +
+      (manifest.models.length > 0 ? ` models=${manifest.models.join(',')}` : ''),
+  )
   // ball 落点期望照录入块：零事件分级的 FAIL 分支以它为依据（playbook「失败语义」），
   // 会话不得也不须重新判定——这里就是它的机器面注入点。
   for (const e of manifest.ballExpects) {
