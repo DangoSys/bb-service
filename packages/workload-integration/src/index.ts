@@ -1,12 +1,21 @@
 /**
  * Buckyball workload-construction capability for the DeepSeek Harness.
  *
- * Requires selected environment and repository via env-builder, and watchlist
- * via open-source-collaboration role.
+ * Contributes the domain playbook as a system-prompt section plus three tools:
+ * `buckyball_model_info` (fetch a HuggingFace model repo snapshot),
+ * `buckyball_existing_models_index` (list existing local e2e models), and
+ * `buckyball_workload_audit` (read-only completion checks for the workload).
+ * The agent uses those facts to construct and validate one ModelTest e2e
+ * workload; this plugin supplies knowledge and repository grounding.
+ *
+ * Named exports preserve loader injection metadata; no default export.
  * @module dsh-workload-integration
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+// Type-only import: pulls the `ctx.systemPrompt` Context augmentation into the
+// TS program without adding a runtime edge.
+import type {} from '@deepseek-ai/dsh-system-prompt'
 import z from '@deepseek-ai/schemastery'
 import { playbookText } from './prompt.ts'
 import { defineModelInfoTool } from './tools/model-info.ts'
@@ -14,49 +23,37 @@ import { defineExistingModelsIndexTool } from './tools/existing-models-index.ts'
 import { defineWorkloadAuditTool } from './tools/workload-audit.ts'
 
 export const name = 'tool-workload-integration'
-export const inject = ['tools', 'systemPrompt', 'repos', 'envBuilder']
+export const inject = ['tools', 'systemPrompt']
 
 export interface Config {
+  /** Absolute path of the local buckyball repository checkout. */
+  repoPath: string
   /** HuggingFace fetch timeout in milliseconds. */
   fetchTimeoutMs: number
 }
 
+/** Schemastery configuration for the buckyball plugin. */
 export const Config: z<Config> = z.object({
+  // `.required()`: the schemastery fork only rejects missing keys carrying
+  // meta.required, and repoPath is load-bearing — without it every tool would
+  // resolve a bogus repoPath instead of failing at load time.
+  repoPath: z.string().required(),
   fetchTimeoutMs: z.number().default(30000),
 })
 
-declare module '@deepseek-ai/cordis' {
-  interface Context {
-    repos: {
-      readonly watchlist: readonly string[]
-    }
-    envBuilder: {
-      store: {
-        selectedRepo(): string | undefined
-        ensureComponent(name: string): string
-      }
-    }
-  }
-}
-
-function selectedRepoPath(ctx: Context): string {
-  const repo = ctx.envBuilder.store.selectedRepo()
-  if (repo === undefined) throw new Error('workload integration requires a selected repository')
-  if (!ctx.repos.watchlist.includes(repo)) throw new Error('selected repository is not in the watchlist: ' + repo)
-  const separator = repo.indexOf('/')
-  if (separator <= 0 || separator === repo.length - 1)
-    throw new Error('selected repository must use owner/name format: ' + repo)
-  return ctx.envBuilder.store.ensureComponent(repo.slice(separator + 1))
-}
-
+/**
+ * Register the prompt section and workload tools. Both registries dispose their
+ * contributions with the calling fiber, so plain calls suffice here.
+ * @param ctx - plugin context.
+ * @param config - validated plugin configuration.
+ */
 export function apply(ctx: Context, config: Config): void {
-  const buckyball = () => selectedRepoPath(ctx)
   ctx.systemPrompt.section({
     name: 'buckyball:workload',
     order: 60,
-    text: () => (ctx.envBuilder.store.selectedRepo() === undefined ? '' : playbookText(buckyball())),
+    text: playbookText(config.repoPath),
   })
   ctx.tools.register(defineModelInfoTool(config))
-  ctx.tools.register(defineExistingModelsIndexTool(buckyball))
-  ctx.tools.register(defineWorkloadAuditTool(buckyball))
+  ctx.tools.register(defineExistingModelsIndexTool(config))
+  ctx.tools.register(defineWorkloadAuditTool(config))
 }

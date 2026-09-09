@@ -30,12 +30,13 @@
     "@deepseek-ai/cordis": "link:../../thirdparty/deepseek-harness/vendor/cordis",
     "@deepseek-ai/dsh-system-prompt": "link:../../thirdparty/deepseek-harness/packages/core/system-prompt",
     "@deepseek-ai/dsh-tools": "link:../../thirdparty/deepseek-harness/packages/core/tools",
-    "@deepseek-ai/schemastery": "link:../../thirdparty/deepseek-harness/vendor/schemastery"
+    "@deepseek-ai/schemastery": "link:../../thirdparty/deepseek-harness/vendor/schemastery",
+    "@types/node": "^24"
   },
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/DangoSys/dsh-plugin.git",
+    "url": "git+https://github.com/DangoSys/harness.git",
     "directory": "packages/workload-integration"
   }
 }

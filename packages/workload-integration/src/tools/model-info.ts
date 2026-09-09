@@ -28,10 +28,8 @@ function hfDispatcher(): Dispatcher {
   throw new Error(`unsupported proxy URL protocol ${protocol}: ${proxy}`)
 }
 
-const hfAgent = hfDispatcher()
-
 /** Plugin config slice this tool needs. */
-export interface ModelInfoConfig {
+interface ModelInfoConfig {
   /** HuggingFace fetch timeout in milliseconds. */
   fetchTimeoutMs: number
 }
@@ -46,12 +44,9 @@ function parseModelId(input: string): string {
     .trim()
     .replace(/\/+$/, '')
     .replace(/\.git$/, '')
-  let path = trimmed
-  try {
-    path = new URL(trimmed).pathname.replace(/^\/+/, '')
-  } catch {
-    // A bare owner/model id is the normal non-URL input.
-  }
+  // A bare owner/model id is the normal non-URL input — URL.canParse()
+  // branches on it explicitly, keeping the empty catch out.
+  const path = URL.canParse(trimmed) ? new URL(trimmed).pathname.replace(/^\/+/, '') : trimmed
   // Keep "<owner>/<name>"; drop trailing hub paths like /tree/main or /resolve/main/file.
   return path.split('/').slice(0, 2).join('/')
 }
@@ -61,13 +56,19 @@ function parseModelId(input: string): string {
  * @param url - URL to fetch.
  * @param config - plugin config.
  * @param signal - tool execution cancellation signal.
+ * @param dispatcher - proxy-aware connection dispatcher for this call.
  * @returns the response body.
  * @throws on any non-2xx status or network failure.
  */
-async function fetchText(url: string, config: ModelInfoConfig, signal: AbortSignal): Promise<string> {
+async function fetchText(
+  url: string,
+  config: ModelInfoConfig,
+  signal: AbortSignal,
+  dispatcher: Dispatcher,
+): Promise<string> {
   const token = process.env.HF_TOKEN
   const response = await undiciFetch(url, {
-    dispatcher: hfAgent,
+    dispatcher,
     signal: AbortSignal.any([signal, AbortSignal.timeout(config.fetchTimeoutMs)]),
     headers: { accept: 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
   })
@@ -91,8 +92,8 @@ export function defineModelInfoTool(config: ModelInfoConfig) {
   return defineTool({
     name: 'buckyball_model_info',
     description:
-      '拉取 HuggingFace 模型仓库的 metadata 与文件列表（Hub API）。用户给出模型链接时优先调用。' +
-      '接受完整 URL 或裸 model id。请求发往 HF_ENDPOINT（默认 https://huggingface.co）；',
+      '拉取 HuggingFace 模型仓库的 metadata 与文件清单（Hub API）。接受完整 URL 或裸 model id；' +
+      '请求发往 HF_ENDPOINT（默认 https://huggingface.co）。',
     parameters: {
       model: {
         type: 'string',
@@ -108,14 +109,20 @@ export function defineModelInfoTool(config: ModelInfoConfig) {
       const id = parseModelId(args.model)
       if (!id || id.includes('..')) throw new Error(`cannot parse a HuggingFace model id from: ${args.model}`)
       const endpoint = (process.env.HF_ENDPOINT ?? 'https://huggingface.co').replace(/\/+$/, '')
+      // Built per call so a bad proxy scheme fails this tool call, not plugin load.
+      const dispatcher = hfDispatcher()
 
-      const info = JSON.parse(await fetchText(`${endpoint}/api/models/${id}`, config, exec.signal)) as Record<
-        string,
-        unknown
-      >
-      const siblings = Array.isArray(info.siblings)
-        ? (info.siblings as { rfilename: string }[]).map(sibling => sibling.rfilename)
-        : []
+      const info = JSON.parse(
+        await fetchText(`${endpoint}/api/models/${id}`, config, exec.signal, dispatcher),
+      ) as Record<string, unknown>
+      if (!Array.isArray(info.siblings)) {
+        // The Hub /api/models/<id> response always carries a siblings array;
+        // any other shape is an API drift to fail on, not to default around.
+        throw new Error(
+          `unexpected HuggingFace model response for ${id}: siblings is not an array (got ${JSON.stringify(info.siblings)})`,
+        )
+      }
+      const siblings = (info.siblings as { rfilename: string }[]).map(sibling => sibling.rfilename)
 
       return [
         `model: ${id}`,
