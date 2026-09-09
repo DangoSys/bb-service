@@ -4,24 +4,24 @@
 # NO plaintext key in this file (security discipline): the key is injected only via the
 # DEEPSEEK_API_KEY environment variable (GitHub repo secret), referenced by apiKeyEnv.
 #
-# 2026-09-09：DS 余额 402 用尽，按用户指示切到 https://hgapi.dieqiyun.top——
-# wire = openai-responses、模型 glm-5.3-flash、思考强度 xhigh（与
-# buckyball/.dsh/settings.yaml 同构）。secret 名不变（DEEPSEEK_API_KEY），
-# 值已同步为该站点 key。
+# 2026-09-10（phase10 基线对齐）：线路回到官方 DeepSeek（api.deepseek.com/v1、
+# openai-responses、deepseek-v4-pro、contextWindow 1M、reasoning max），与本机
+# harness/.dsh/settings.yaml 同构。secret 名不变（DEEPSEEK_API_KEY），值与本机
+# harness/.env 同源（fork repo secret 已同步）。
 # CI 的 DSH_HOME 是全新的（runner.temp 下）：没有这份 settings.yaml LLM 解析起不来，
 # 所以工作流必须先把它落进 $DSH_HOME/settings.yaml。
 llm-pi-ai:
   providers:
-    dieqiyun:
+    deepseek:
       apiKeyEnv: DEEPSEEK_API_KEY
       api: openai-responses
-      baseURL: https://hgapi.dieqiyun.top/v1
-      reasoning: xhigh # 会话默认思考强度 xhigh（reasoningEfforts 映射到 wire 值）
+      baseURL: https://api.deepseek.com/v1
+      reasoning: max # 会话默认思考强度 max（与本地基线一致）
       models: # 显式声明，免依赖内置 catalog 解析
-        - id: glm-5.3-flash
-          contextWindow: 128000
+        - id: deepseek-v4-pro
+          contextWindow: 1000000
           maxTokens: 16384
-          reasoningEfforts: { low: low, medium: medium, high: high, xhigh: xhigh, max: xhigh }
+          reasoningEfforts: { low: low, medium: medium, high: high, xhigh: xhigh, max: max }
 agent-default-model:
-  provider: dieqiyun
-  model: glm-5.3-flash
+  provider: deepseek
+  model: deepseek-v4-pro
