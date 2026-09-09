@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# pr-reviewer 插件的安装钩子（INSTALL.md 引用）：
-# 幂等地把本插件的 cordis 条目 upsert 进 $DSH_HOME/profiles/$DSH_PROFILE/cordis.patch.yml。
+# pr-reviewer install hook (referenced by INSTALL.md): idempotently upserts
+# this plugin's cordis entry into $DSH_HOME/profiles/$DSH_PROFILE/cordis.patch.yml.
+# DSH_HOME is the HARNESS checkout's .dsh (upstream install-all.sh exports
+# DSH_HOME="$ROOT/.dsh"), never the buckyball repo's .dsh; the buckyball
+# checkout path for repoPath comes from the explicit BB_REPO variable instead.
 set -euo pipefail
-: "${DSH_HOME:?}" "${DSH_PROFILE:?}"
-[[ "$(basename "$DSH_HOME")" == ".dsh" ]] || { echo "DSH_HOME must be <buckyball>/.dsh, got: $DSH_HOME" >&2; exit 1; }
+: "${DSH_HOME:?}" "${DSH_PROFILE:?}" "${BB_REPO:?}"
+[[ "$(basename "$DSH_HOME")" == ".dsh" ]] || { echo "DSH_HOME must be the harness checkout's .dsh, got: $DSH_HOME" >&2; exit 1; }
 PATCH="${DSH_HOME}/profiles/${DSH_PROFILE}/cordis.patch.yml"
-REPO="$(cd "$(dirname "$DSH_HOME")" && pwd)"
+REPO="$(cd "$BB_REPO" && pwd)"
 TOOL_ID="pr-reviewer"
 ENTRY="- id: ${TOOL_ID}
   config:

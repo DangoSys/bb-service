@@ -1006,9 +1006,9 @@ function stripTableGenComments(text: string): string {
 /**
  * The four core-side paths this tool looks at while judging the core half of
  * `compiler-integration` (see `auditCoreLegalizeWiring`), named after the two
- * playbook sections they come from: 阶段 4 lists the wiring as five sites, and
- * sites 4 and 5 are declaration plus call inside one and the same file — so four
- * paths cover all five.
+ * playbook sections they come from: the registration-and-integration stage
+ * lists the wiring as five sites, and sites 4 and 5 are declaration plus call
+ * inside one and the same file — so four paths cover all five.
  *
  * Only the two `Transforms/` paths are read for the verdict, and they are the
  * two whose absence actually dies the build or silently drops the ball's

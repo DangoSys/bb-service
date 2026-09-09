@@ -3,9 +3,12 @@
 # a dsh profile.
 #
 # The plugin requires the absolute path of a local Buckyball checkout.
-# scripts/build.sh upserts it into that layer
+# scripts/build.sh upserts it into the profile layer
 # ($DSH_HOME/profiles/$DSH_PROFILE/cordis.patch.yml) idempotently by plugin id
-# when run with DSH_HOME/DSH_PROFILE exported and DSH_HOME's basename `.dsh`:
+# when run with DSH_HOME/DSH_PROFILE/BB_REPO exported. DSH_HOME is the harness
+# checkout's `.dsh` (upstream install-all.sh exports DSH_HOME="$ROOT/.dsh"),
+# NOT the buckyball repo's `.dsh`; the buckyball checkout for repoPath is
+# supplied separately as BB_REPO:
 # appends the repoPath entry only when the id is not declared yet; an existing
 # entry (manual or an earlier hook run) is kept as-is. A missing repoPath fails
 # plugin load (schema `.required()`):

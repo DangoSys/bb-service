@@ -25,10 +25,7 @@ export function slicesVerify(context) {
   if (headSha === undefined) {
     return { applicable: true, found: false, note: 'pr-context 缺 headRefOid，无法核对 head sha，按未命中处理' }
   }
-  const bodies = [
-    ...(context.comments ?? []).map(c => c.body),
-    ...(context.reviews ?? []).map(r => r.body),
-  ]
+  const bodies = [...(context.comments ?? []).map(c => c.body), ...(context.reviews ?? []).map(r => r.body)]
   // `phase: slices` must be a DECLARATION of that report's own phase, in the same
   // 口径 manifest.mjs anchors its field lines with: DECOR at the line start, the
   // separator right behind the name, and `slices` as the VALUE. The old unanchored
@@ -37,8 +34,7 @@ export function slicesVerify(context) {
   // prose that just mentioned the word slices after some phase value — counted as
   // slices evidence and this round skipped the 自带补跑 it owed.
   const phaseRe = new RegExp(`${DECOR}phase\\s*[:=：]\\s*\`?slices(?![\\w-])`, 'm')
-  const matches = bodies.filter(body =>
-    /^VERDICT:\s*PASS/.test(body) && phaseRe.test(body) && body.includes(headSha))
+  const matches = bodies.filter(body => /^VERDICT:\s*PASS/.test(body) && phaseRe.test(body) && body.includes(headSha))
   return {
     applicable: true,
     found: matches.length > 0,
@@ -47,8 +43,7 @@ export function slicesVerify(context) {
 }
 
 function main() {
-  const { context: contextPath } = requireArgs(
-    'usage: slices-verify.mjs --context <pr-context.json>', '--context')
+  const { context: contextPath } = requireArgs('usage: slices-verify.mjs --context <pr-context.json>', '--context')
   const result = slicesVerify(loadPrContext(contextPath))
   console.log('[slices-gate]')
   console.log(`  applicable: ${result.applicable}`)

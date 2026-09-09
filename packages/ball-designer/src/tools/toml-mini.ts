@@ -1,5 +1,6 @@
 /**
- * Minimal hand-written TOML subset parser for the ball-designer tools.
+ * Minimal hand-written TOML subset parser for the ball-designer and
+ * chip-designer tools.
  *
  * The plugin must not add runtime dependencies and none of the pinned
  * `@deepseek-ai/*` packages expose a TOML parser, so this module implements
@@ -22,8 +23,11 @@
  * 1-based line number. No silent substitution: unsupported syntax must fail
  * loudly, never parse as something else.
  *
- * 本文件与 chip-designer/src/tools/toml-mini.ts 逐字同步（仅插件名/模块名等本地化表述不同）；改动必须双边同步。
+ * This file is kept byte-identical between ball-designer and chip-designer
+ * (src/tools/toml-mini.ts on both sides); any change must be mirrored on both
+ * sides.
  * @module dsh-ball-designer/tools/toml-mini
+ * @module dsh-chip-designer/tools/toml-mini
  */
 
 /** Any TOML value produced by this parser. */

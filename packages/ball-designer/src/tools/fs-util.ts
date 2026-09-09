@@ -1,18 +1,22 @@
 /**
- * Shared read-only filesystem helpers for the ball-designer tools.
+ * Shared read-only filesystem helpers for the ball-designer and chip-designer
+ * tools.
  *
  * Every tool confines all paths it touches inside the configured repository
  * root; `resolveWithin` copies the containment idiom of the
  * workload-integration plugin's audit tool.
  *
- * 本文件与 chip-designer/src/tools/fs-util.ts 逐字同步（仅插件名/模块名等本地化表述不同）；改动必须双边同步。
+ * This file is kept byte-identical between ball-designer and chip-designer
+ * (src/tools/fs-util.ts on both sides); any change must be mirrored on both
+ * sides.
  * @module dsh-ball-designer/tools/fs-util
+ * @module dsh-chip-designer/tools/fs-util
  */
 
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 
-/** True for ball directory names that cannot escape their parent. */
+/** True for directory names that cannot escape their parent. */
 export function isSafeSegmentName(value: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value) && !value.includes('..')
 }

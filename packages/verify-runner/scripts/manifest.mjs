@@ -132,7 +132,10 @@ export function requireArgs(usage, ...flags) {
  * syntax gates (probe/perf 严格行同口径).
  */
 export const stripInlineComments = text =>
-  text.split('\n').map(line => line.replace(/[ \t]+#.*$/, '')).join('\n')
+  text
+    .split('\n')
+    .map(line => line.replace(/[ \t]+#.*$/, ''))
+    .join('\n')
 
 /**
  * Extract the manifest fields from a PR body. Every field is the first
@@ -145,8 +148,9 @@ export function parseManifest(body) {
     return match?.[1]
   }
   const probes = []
-  for (const match of text.matchAll(new RegExp(
-    `${valueOf('probe').source}\\s+(\\d+)\\s*(?:分钟|min)?\`?\\s*$`, 'gm'))) {
+  for (const match of text.matchAll(
+    new RegExp(`${valueOf('probe').source}\\s+(\\d+)\\s*(?:分钟|min)?\`?\\s*$`, 'gm'),
+  )) {
     probes.push({ stem: match[1], minutes: Number(match[2]) })
   }
   // `--model` counts ONLY as its own DECOR declaration line (MODEL_DECL above):
@@ -168,8 +172,9 @@ export function parseManifest(body) {
   // 判据，playbook「失败语义」只看它）。一个 stem 一行；mnemonic 是 ballISA 大写标识符。
   // 不合式的行由 validate-manifest.mjs 的语法门点名，不在这里静默收集。
   const ballExpects = []
-  for (const match of text.matchAll(new RegExp(
-    `${valueOf('ball-expect').source}\\s+([A-Z][A-Z0-9_]*(?:,[A-Z][A-Z0-9_]*)*)\`?\\s*$`, 'gm'))) {
+  for (const match of text.matchAll(
+    new RegExp(`${valueOf('ball-expect').source}\\s+([A-Z][A-Z0-9_]*(?:,[A-Z][A-Z0-9_]*)*)\`?\\s*$`, 'gm'),
+  )) {
     ballExpects.push({ stem: match[1], mnemonics: match[2].split(',') })
   }
   return {
@@ -199,8 +204,9 @@ function extractChangeRegion(body) {
   if (start === -1) return ''
   const rest = body.slice(start)
   const lines = rest.split('\n')
-  const end = lines.findIndex((line, i) =>
-    i > 0 && (/^#{1,6}\s/.test(line) || /预期应跑|Expected tests/.test(line) || /^```\s*$/.test(line)))
+  const end = lines.findIndex(
+    (line, i) => i > 0 && (/^#{1,6}\s/.test(line) || /预期应跑|Expected tests/.test(line) || /^```\s*$/.test(line)),
+  )
   return (end === -1 ? lines : lines.slice(0, end)).join('\n')
 }
 
@@ -219,10 +225,11 @@ const E2E_GITLINK_REL_PATH = 'bb-tests/workloads/src/ModelTest/e2e'
  *     gitlink, so a MODEL_LAYOUT mention plus that pointer moving is a write.
  */
 export function hasModelWriteSet(filePaths, changeRegion) {
-  const diffHit = filePaths.some(p =>
-    p.includes('bb-tests/workloads/src/ModelTest') || p === 'bb-tests/workloads/scripts/build.py')
-  const layoutWrite = changeRegion.includes('MODEL_LAYOUT')
-    && filePaths.some(p => p === 'bbdev' || p.startsWith('bbdev/'))
+  const diffHit = filePaths.some(
+    p => p.includes('bb-tests/workloads/src/ModelTest') || p === 'bb-tests/workloads/scripts/build.py',
+  )
+  const layoutWrite =
+    changeRegion.includes('MODEL_LAYOUT') && filePaths.some(p => p === 'bbdev' || p.startsWith('bbdev/'))
   return diffHit || layoutWrite
 }
 
@@ -234,10 +241,10 @@ export function hasModelWriteSet(filePaths, changeRegion) {
  * alone never does (提到≠写了 → binding-check demotes such hits to a note).
  */
 export function writesBinding(filePaths) {
-  return filePaths.some(p =>
-    p === E2E_GITLINK_REL_PATH
-    || p.startsWith(`${E2E_GITLINK_REL_PATH}/`)
-    || p.includes('/models/archs/buckyball/'))
+  return filePaths.some(
+    p =>
+      p === E2E_GITLINK_REL_PATH || p.startsWith(`${E2E_GITLINK_REL_PATH}/`) || p.includes('/models/archs/buckyball/'),
+  )
 }
 
 // ── bbdev/e2e ground-truth readers (checkout tree = PR head) ──
@@ -250,9 +257,7 @@ export function readModelLayoutKeys(repoRoot) {
   const text = readFileSync(`${repoRoot}/${MODEL_LAYOUT_PATH}`, 'utf8')
   const block = text.match(/MODEL_LAYOUT\s*=\s*\{([\s\S]*?)\n\}/)
   if (block === null) throw new Error(`MODEL_LAYOUT dict not found in ${MODEL_LAYOUT_PATH}`)
-  return Object.fromEntries(
-    [...block[1].matchAll(/"([^"]+)"\s*:\s*"([^"]+)"/g)].map(m => [m[1], m[2]]),
-  )
+  return Object.fromEntries([...block[1].matchAll(/"([^"]+)"\s*:\s*"([^"]+)"/g)].map(m => [m[1], m[2]]))
 }
 
 /** build.py `_MODELS` entries: model key → ninja run stem. */
@@ -260,9 +265,7 @@ export function readBuildPyModels(repoRoot) {
   const text = readFileSync(`${repoRoot}/${BUILD_PY_PATH}`, 'utf8')
   const block = text.match(/_MODELS[^=]*=\s*\{([\s\S]*?)\n\}/)
   if (block === null) throw new Error(`_MODELS dict not found in ${BUILD_PY_PATH}`)
-  return Object.fromEntries(
-    [...block[1].matchAll(/"([^"]+)"\s*:\s*\("[^"]+",\s*"([^"]+)"\)/g)].map(m => [m[1], m[2]]),
-  )
+  return Object.fromEntries([...block[1].matchAll(/"([^"]+)"\s*:\s*\("[^"]+",\s*"([^"]+)"\)/g)].map(m => [m[1], m[2]]))
 }
 
 /** archs layout root of one chip: e2e models/archs/buckyball/<chip>/ (its absence = 上游布局缺失). */
