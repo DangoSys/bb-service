@@ -413,7 +413,7 @@ verify-runner 插件会话完成（《探索文档》§7），本插件的交付
    h. `regression/batch/{bemu,verilator,p2e}/workloads-{elf,pk}.toml` 存在、
    `[workloads].tests` 非空、stem 符合 `{chip}-{ctest_target}-ctest-{stem}[-baremetal|-linux]`
    实物命名（`bb-tests/workloads/src/CTest/CMakeLists.txt:140`；旧 `{chip}_*-{linux,singlecore-baremetal,
-   multicore-baremetal}` 形已随 1ce941be 失效，见 §2.4）；
+multicore-baremetal}` 形已随 1ce941be 失效，见 §2.4）；
    i. 多核（chip.toml 含 bemuTile）时追加：`emu/Cargo.toml` 与 `emu/src/main.rs` 存在。
 
    **【a–i 为 2026-08-29 派发原文，检查面已随上游 schema 重构换代】**a/b/c/d/i 五条依赖的
@@ -1021,7 +1021,7 @@ $BB/arch/src/main/scala/framework/ 主线，不动 chip 骨架文件）。阶段
   （64 为 decode VECMAT16），见 §14.3；
   c. `buckyball_ball_audit({ball:"relu", core:"toy"})` → 现判 REQUIRES FIX（relu 未进 toy 的
   balldomain 注册表，`core-registry` 项即不通过）；`buckyball_ball_audit({ball:"ghost",
-   core:"toy"})` → REQUIRES FIX；
+ core:"toy"})` → REQUIRES FIX；
   d. 为 §15 检查项 a–f 各构造负面 fixture（tmpdir 里的最小假仓库），验证不误报/不漏报。
 - 交付报告：文件清单、build 结果、四条自验输出摘要、与《探索文档》/原生 SKILL.md
   不符之处。
