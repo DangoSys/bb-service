@@ -1,0 +1,3 @@
+- insert:
+    - id: tool-chip-designer
+      name: '@dangosys/dsh-chip-designer'

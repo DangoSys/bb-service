@@ -1,0 +1,3 @@
+- insert:
+    - id: tool-ball-designer
+      name: '@dangosys/dsh-ball-designer'
