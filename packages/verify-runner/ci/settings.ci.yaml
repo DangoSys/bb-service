@@ -5,7 +5,7 @@
 # DEEPSEEK_API_KEY environment variable (GitHub repo secret), referenced by apiKeyEnv.
 #
 # 2026-09-10（phase10 基线对齐）：线路回到官方 DeepSeek（api.deepseek.com/v1、
-# openai-responses、deepseek-v4-pro、contextWindow 1M、reasoning max），与本机
+# openai-responses、deepseek-flash、contextWindow 1M、reasoning max），与本机
 # harness/.dsh/settings.yaml 同构。secret 名不变（DEEPSEEK_API_KEY），值与本机
 # harness/.env 同源（fork repo secret 已同步）。
 # CI 的 DSH_HOME 是全新的（runner.temp 下）：没有这份 settings.yaml LLM 解析起不来，
@@ -18,10 +18,10 @@ llm-pi-ai:
       baseURL: https://api.deepseek.com/v1
       reasoning: max # 会话默认思考强度 max（与本地基线一致）
       models: # 显式声明，免依赖内置 catalog 解析
-        - id: deepseek-v4-pro
+        - id: deepseek-flash
           contextWindow: 1000000
           maxTokens: 16384
           reasoningEfforts: { low: low, medium: medium, high: high, xhigh: xhigh, max: max }
 agent-default-model:
   provider: deepseek
-  model: deepseek-v4-pro
+  model: deepseek-flash
