@@ -18,7 +18,7 @@
 #
 # 机器相关（self-hosted runner 就是这台机器，详见 ci/runner-setup.md）：
 #   - /home/ROXY/code/deepseek-harness   — dsh harness 本机检出（pnpm dsh）
-#   - /home/ROXY/code/bb_work/dsh-plugin — dsh-plugin 本机检出；workflow 从该路径把
+#   - /home/ROXY/code/bb_work/harness — 新基线（packages/ monorepo，pr/bb-plugin-suite）；workflow 从该路径把
 #     verify-runner 复制进 runner.temp 再构建（本机分支领先 origin，git clone 远程
 #     拿不到当前工作区状态，故不用远程 clone）。
 #   - bbdev 不在宿主 PATH 上：verify-runner 按三级解析回退 `nix develop -c
@@ -142,14 +142,14 @@ jobs:
           echo "pnpm at $(command -v pnpm): $(pnpm --version)"
           for path in \
             /home/ROXY/code/deepseek-harness \
-            /home/ROXY/code/bb_work/dsh-plugin/packages/verify-runner/ci/settings.ci.yaml \
+            /home/ROXY/code/bb_work/harness/packages/verify-runner/ci/settings.ci.yaml \
             "$BB_VERIFY_ROOT/.git" \
             "$BB_VERIFY_ROOT/bbdev/api/.venv/bin/motia" \
             "$BB_VERIFY_ROOT/bebop/src/nodes/bemu/native/spike/configure.ac" ; do
             [ -e "$path" ] || {
               echo "::error::missing local path: $path"
               echo "::error::持久化根未 bootstrap 或一次性产物缺失 —— 在本机跑一次" \
-                   "dsh-plugin/packages/verify-runner/ci/bootstrap-persistent-root.sh"
+                   "harness/packages/verify-runner/ci/bootstrap-persistent-root.sh"
               exit 1; }
           done
           [ -n "$DEEPSEEK_API_KEY" ] || {
@@ -242,7 +242,7 @@ jobs:
           # 错误正则会误抓 PR 散文里的 "error:"）。
           mkdir -p "$RUNNER_TEMP/steplogs"
           exec 2> >(tee "$RUNNER_TEMP/steplogs/verdict_inputs.log" >&2)
-          export SCRIPTS=/home/ROXY/code/bb_work/dsh-plugin/packages/verify-runner/scripts
+          export SCRIPTS=/home/ROXY/code/bb_work/harness/packages/verify-runner/scripts
           # infer-stage 先单独落盘：它的输出既进 task-prompt.md 判定块（[stage] 段），又被下面
           # 抽 compilerTouched 写进 $GITHUB_OUTPUT——这是 Provision 编译器构建处置（set +e 捕获
           # rc + workload same-flag-skip）的打通点，见本步豁免位注记与下方 provision 步的推演注记。
@@ -336,7 +336,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/steplogs"
           exec > >(tee "$RUNNER_TEMP/steplogs/provision.log") 2>&1
           cd "$BB_VERIFY_ROOT"
-          export SCRIPTS=/home/ROXY/code/bb_work/dsh-plugin/packages/verify-runner/scripts
+          export SCRIPTS=/home/ROXY/code/bb_work/harness/packages/verify-runner/scripts
           PROVISION_CHIP=$(node --input-type=module -e '
             import { readFileSync, existsSync } from "node:fs"
             const { parseManifest } = await import(`file://${process.env.SCRIPTS}/manifest.mjs`)
@@ -419,7 +419,7 @@ jobs:
           mkdir -p "$DSH_PLUGIN_DIR"
           # 从本机检出复制（cp 会带上未提交的新文件，这正是 Phase 2 物料所需要的）；
           # node_modules/lib 一并重装重建，CI 验证的是干净构建。
-          cp -a /home/ROXY/code/bb_work/dsh-plugin/packages/verify-runner "$DSH_PLUGIN_DIR/verify-runner"
+          cp -a /home/ROXY/code/bb_work/harness/packages/verify-runner "$DSH_PLUGIN_DIR/verify-runner"
           rm -rf "$DSH_PLUGIN_DIR/verify-runner/node_modules" "$DSH_PLUGIN_DIR/verify-runner/lib"
           cd "$DSH_PLUGIN_DIR/verify-runner"
           pnpm install
@@ -442,15 +442,26 @@ jobs:
           pnpm dsh plugin --profile headless add "$DSH_PLUGIN_DIR/verify-runner"
 
       - name: Write plugin config (repoPath = the persistent buckyball root)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }} # 只写进 fresh DSH_HOME 的 cordis.patch.yml，绝不回显
         run: |
           mkdir -p "$DSH_HOME/profiles/headless"
           # repoPath 指向持久化根（已 prepare 到 PR head 并完成 provision）——
           # verify-runner 的 bbdev 三件套都以它为 cwd 解析（nix develop -c bbdev）。
+          # tool-workload-integration 行是 config-only 凭证通道的预接线：插件只读
+          # config 的 hfToken（不再读 HF_TOKEN env），token 经本步 env 从 secret 写入；
+          # 该插件当前未在 CI stage（verify-runner 会话全程 HF_HUB_OFFLINE=1 + 预置缓存），
+          # loader 对未安装插件的 patch 行仅 warn 不 fail，此行在插件进 CI 时即生效。
+          # hfEndpoint 用默认 https://huggingface.co，无需显式写。
           cat > "$DSH_HOME/profiles/headless/cordis.patch.yml" <<EOF
           - id: tool-verify-runner
             config:
               repoPath: $BB_VERIFY_ROOT
               taskDir:  $RUNNER_TEMP/verify-tasks
+          - id: tool-workload-integration
+            config:
+              repoPath: $BB_VERIFY_ROOT
+              hfToken: "$HF_TOKEN"
           EOF
 
       # 只读门禁基线：会话前的 tracked diff 快照。git diff 只覆盖 tracked 内容；
