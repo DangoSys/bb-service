@@ -32,9 +32,9 @@ export interface Config {
   repoPath: string
   /** HuggingFace fetch timeout in milliseconds. */
   fetchTimeoutMs: number
-  /** HuggingFace Read token; wins over the HF_TOKEN env var when non-empty. */
+  /** HuggingFace Read token; anonymous access when unset or empty. */
   hfToken?: string
-  /** HuggingFace API base URL; wins over the HF_ENDPOINT env var when non-empty. */
+  /** HuggingFace API base URL; https://huggingface.co when unset or empty. */
   hfEndpoint?: string
 }
 
@@ -45,13 +45,12 @@ export const Config: z<Config> = z.object({
   // resolve a bogus repoPath instead of failing at load time.
   repoPath: z.string().required(),
   fetchTimeoutMs: z.number().default(30000),
-  // hfToken / hfEndpoint stay optional: the live headless CI profile passes
-  // the token through the HF_TOKEN env var instead, so requiring the config
-  // key would break that flow. The key names match the upstream
-  // config.yml.example row; resolution order (config key wins, env var
-  // documented) is explicit in the model-info tool.
-  hfToken: z.string().description('HuggingFace Read token (gated/private models); overrides the HF_TOKEN env var'),
-  hfEndpoint: z.string().description('HuggingFace API base URL; overrides the HF_ENDPOINT env var'),
+  // hfToken / hfEndpoint stay optional: anonymous HuggingFace access works
+  // for public models, so a missing token must not fail plugin load. The key
+  // names match the upstream config.yml.example row; resolution is
+  // config-only (the plugin never reads HF_TOKEN / HF_ENDPOINT env vars).
+  hfToken: z.string().description('HuggingFace Read token (gated/private models); set hfToken in config.yml'),
+  hfEndpoint: z.string().description('HuggingFace API base URL; set hfEndpoint in config.yml'),
 })
 
 /** Grounding tools whose success injects the hints prompt. */
