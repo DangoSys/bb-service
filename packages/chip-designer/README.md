@@ -2,20 +2,18 @@
 
 [中文](README.zh.md) | English
 
-A DeepSeek Harness plugin that leads a new Buckyball chip from workload-fit argument to an opened PR: it injects a staged chip-lead playbook (discipline only) and three strictly read-only tools — a chip index, a core/ball index and a chip audit. This is the slim variant: no execution tools. The agent never builds, simulates or polls tasks; its delivery endpoint is `gh pr create`, and verification runs in the CI-triggered verify-runner session, whose results flow back as PR comments. Domain knowledge (capacity formulas, skeleton schema, stem derivation, evidence manifest) lives in the `chip-design-guide` skill; live repository facts come from the `bb-knowledge` skill.
+Purpose: Receive Buckyball chip design requirements from the upstream agent, and fetch design references and design rules on demand through the `bb-knowledge` and `chip-design-guide` skills. Once a design stage completes, it automatically opens a repository PR and triggers the CI flow to get verification results for the required follow-up fixes, repeating until CI passes, then delivers the design result.
 
-## Install
+Package: `@dangosys/dsh-chip-designer`
 
-Installed by the repo-root `tools/scripts/install-all.sh`, which explicitly enumerates the four plugins (workload-integration / chip-designer / ball-designer / verify-runner): each gets `pnpm install && pnpm build` and is registered into the dsh profile. `repoPath` is declared in the profile's `cordis.patch.yml` under this plugin's tool id. Manual install: `cd packages/chip-designer && pnpm install && pnpm build`.
+Dependencies: tools, systemPrompt
 
-## Configuration
+config.yaml: `repoPath`
 
-| Key        | Required | Default | Meaning                                                                                         |
-| ---------- | -------- | ------- | ----------------------------------------------------------------------------------------------- |
-| `repoPath` | yes      | —       | Absolute path of the local Buckyball checkout. All read-only tools are path-confined inside it. |
+### Tools
 
-## Security and side effects
+1. buckyball_chip_index: List every chip under `examples/chips/` that carries a `configs/chip.toml` config file, with a `[designs]` include-chain summary and the `[sims]` simulation config class names. No parameters.
 
-- The three tools are strictly read-only: `node:fs/promises` only, every path resolved and confined inside `repoPath`, traversal rejected; no process is spawned, nothing is written.
-- The agent's write set is bounded: the chip tree `examples/chips/<chip>/**`, balldomain registry rows for newly registered balls, and the bind round's bbdev/e2e gitlinks with their companion files. `arch/src/main/scala/framework/` is off-limits.
-- No new runtime dependencies (TOML is parsed by a minimal in-repo parser); execution commands (`bbdev` submit/status and friends) belong to the separate verify-runner plugin, and ball implementation work belongs to the ball-designer plugin.
+2. buckyball_core_ball_index: List every core under `examples/cores/`, with the reference paths in `configs/default.toml`, the memdomain `[bank]` structure, the top-level `configs/balldomains/` registry, funct7 duplicates, and cross-balldomain reuse. No parameters.
+
+3. buckyball_chip_audit: `{ chip, capacity? }`. The six structural contract static checks on `examples/chips/<chip>/`; when `capacity` is given, core-capacity-fit is appended; returns `ACCEPT` / `REQUIRES FIX`.

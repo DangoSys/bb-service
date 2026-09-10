@@ -2,51 +2,78 @@
 
 [中文](README.zh.md) | English
 
-A DeepSeek Harness plugin for CI-triggered Buckyball PR verification. A headless dsh session
-(`dsh --profile headless`) loads this plugin, runs whitelisted bbdev commands through the
-`buckyball_bbdev_submit` / `buckyball_bbdev_status` / `buckyball_bbdev_cancel` trio, interprets the
-results, and posts a structured PASS/FAIL report back to the PR via `gh`.
+Purpose: CI-triggered Buckyball PR verification. Verification knowledge and the verification flow are loaded on demand through the `bb-knowledge` and `ci-verification-guide` skills. Runs whitelisted bbdev commands through the bbdev tools, interprets the results, and posts a structured PASS/FAIL report back to the PR via `gh`.
 
-The trio is a thin wrapper over the official bbdev CLI in its default script mode: the process exit
-code is the task's terminal state (0 = success, non-zero = failed). Tasks run detached with output
-redirected to a per-task log file; `status` polls the state machine and returns the log tail. The
-command whitelist is a subset of bbdev's own `WORKFLOW_COMMANDS`; its single source of truth is the
-`BBDEV_COMMANDS` constant in `src/tools/bbdev-common.ts` (the derived `BBDEV_ALLOWED` string is that
-summary, used in rejection messages). The verification playbook (verdict consumption, tool discipline, report contract) lives in
-`src/prompt.ts`; the command-sequence and probe-mechanism background is loaded on demand through the
-`ci-verification-guide` skill.
+Package: `@dangosys/dsh-verify-runner`
 
-By design the coding-side plugins (chip-designer etc.) carry no execution tools: verification runs in
-this separate CI session, so a coding agent's context never holds simulation polling or log reads.
+Dependencies: tools, systemPrompt
 
-## Install
+config.yaml: `repoPath`, optional `taskDir` (per-task `<taskId>.log` / `<taskId>.json` registry directory, default `<tmpdir>/dsh-verify-runner`), optional `bbdevRunner` (bbdev executable override, intended for test stubs; otherwise resolution is `bbdev` on `PATH`, falling back to wrapping the whole call as `nix develop -c bbdev ...` with cwd = `repoPath`, and erroring only when neither `bbdev` nor `nix` is reachable).
+
+### Tools
+
+1. buckyball_bbdev_submit: `{ command, operation, args? }`. Submit a whitelisted bbdev workflow task detached and return immediately with the taskId and logPath; only one running task is allowed per chip at a time.
+
+2. buckyball_bbdev_status: `{ taskId, tailLines? }`. Poll state (running / success / failed / cancelled / unknown), exit code, and log tail — in bbdev script mode the process exit code is the task's terminal state.
+
+3. buckyball_bbdev_cancel: `{ taskId }`. SIGTERM the whole process group, escalating to SIGKILL after ~5s if it survives.
+
+4. buckyball_bbdev_plan: `{ stage, phase?, layer?, chip, stems?, models?, probes?, probeBudget?, perf?, compilerTouched? }`. Generate the ordered bbdev command sequence; returns `{ steps, skippedLanes, skippedProbes }`.
+
+5. buckyball_bbdev_junit_read: `{ chip }`. Read the chip's bebop nextest JUnit artifacts (all three layouts probed in practice) — files with mtime, suite stats, and failing test names; returns `files: []` when the round produced none.
+
+6. buckyball_bbdev_probe_logdir: `{ chip, stem, simStartedAt }`. Locate the probe round's single log dir under `<repoPath>/log/` by the glob `*-<chip>-*-bemu-<stem>`, filtered to mtime later than `simStartedAt`; both zero and multiple candidates throw.
+
+7. buckyball_bbdev_probe_read: `{ logDir }`. Read the round's `bdb.ndjson` tallies (bytes, mtime, lines, itrace, mvin/mvout) plus the verbatim `analysis.txt`.
+
+Only commands in `BBDEV_COMMANDS` are accepted — its single source of truth is that constant in `src/tools/bbdev-common.ts`, and the derived `BBDEV_ALLOWED` summary string is used in rejection messages; everything else is rejected before spawning. `repoPath` is read-only throughout; PR comments/reviews go only through `gh`.
+
+### Additional configuration required to run CI
+
+First register a self-hosted runner: go to `<owner>/buckyball` → Settings → Actions → Runners → New self-hosted runner (Linux/x64) to get a temporary token (valid for about 1 hour), then run on the machine:
 
 ```sh
-cd packages/verify-runner && pnpm install && pnpm build   # produces lib/
+curl -s https://api.github.com/repos/actions/runner/releases/latest \
+  | grep -oE 'https://[^"]+actions-runner-linux-x64-[^"]+\.tar\.gz' | head -1  # grab the current release URL
+mkdir -p ~/actions-runner && cd ~/actions-runner
+curl -o actions-runner.tar.gz -L <URL from previous step> && tar xzf actions-runner.tar.gz
+./config.sh --url https://github.com/<owner>/buckyball --token <web token> --labels cpu-server
+./run.sh   # foreground smoke test: Ctrl-C once the web Runners shows Idle
 ```
 
-`repoPath` is declared in the profile's `cordis.patch.yml` under the `tool-verify-runner` id.
+The label must be exactly `cpu-server` (matching `runs-on` in bb-verify.yml). For persistent startup, use user-level systemd (no sudo):
 
-## Config
+```sh
+mkdir -p ~/.config/systemd/user
+cat > ~/.config/systemd/user/github-actions-runner.service <<'EOF'
+[Unit]
+Description=GitHub Actions runner (bb-verify / cpu-server)
+After=network-online.target
+Wants=network-online.target
 
-- `repoPath` (required): absolute path of the buckyball checkout (in CI: the persistent root).
-- `taskDir` (optional): directory for the per-task `<taskId>.log` / `<taskId>.json` registry;
-  defaults to `<tmpdir>/dsh-verify-runner`.
-- `bbdevRunner` (optional): bbdev executable override (intended for test stubs). Otherwise the
-  resolution order is: `bbdev` on `PATH`; if absent, the call is wrapped as `nix develop -c bbdev ...`
-  (cwd = `repoPath`); it throws only when neither `bbdev` nor `nix` is reachable.
+[Service]
+Type=simple
+WorkingDirectory=%h/actions-runner
+ExecStart=%h/actions-runner/run.sh
+Restart=always
+RestartSec=5
 
-## Security surface
+[Install]
+WantedBy=default.target
+EOF
+systemctl --user daemon-reload
+systemctl --user enable --now github-actions-runner.service
+loginctl enable-linger $USER
+```
 
-- The buckyball checkout (`repoPath`) is read-only throughout: the plugin never writes into it, and
-  CI gates the session with a tracked-diff comparison.
-- Only the commands in `BBDEV_COMMANDS` are accepted; everything else is rejected before spawning.
-  `firesim` / `bebop-p2e` / `ip` / `uvm` / `yosys` / `dc` and the legacy `verilator`/`vcs` front
-  doors are deliberately closed.
-- The only write path is `gh` PR comments/reviews for the verdict.
+Then set up the remaining four items:
 
-## CI material
-
-`ci/bb-verify.yml`, `ci/runner-setup.md` and `ci/bootstrap-persistent-root.sh` are fork/self-hosted
-deployment material (not upstream deliverables); `ci/settings.ci.yaml` is the CI-side LLM provider
-template. See `ci/runner-setup.md` before wiring this plugin to a runner.
+```sh
+# 1. sync the API key used with config.yml
+gh secret set DEEPSEEK_API_KEY --repo <owner>/buckyball
+# 2. commit the workflow to the buckyball fork
+cp packages/verify-runner/ci/bb-verify.yml <buckyball>/.github/workflows/
+# 3. build the persistent CI workspace
+./packages/verify-runner/ci/bootstrap-persistent-root.sh
+# 4. disable the other workflows on this repo (check.yaml / regression.yml)
+```
