@@ -29,11 +29,10 @@
   config:
     # [Required] Absolute path of the local buckyball repository checkout
     repoPath: ''
-    # [Required] HuggingFace Read token (gated/private models)
+    # [Optional] HuggingFace Read token (gated/private models; anonymous access works for public models)
     hfToken: ''
     # [Optional] HuggingFace API base URL
     hfEndpoint: https://huggingface.co
-
 # - id: tool-chip-designer
 #   config:
 #     # [Required] Absolute path of the local buckyball repository checkout

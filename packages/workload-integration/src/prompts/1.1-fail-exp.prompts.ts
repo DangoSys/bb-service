@@ -21,8 +21,8 @@ export function failExpPromptText(operation: string): string {
    就停手，告诉用户哪一步失败并询问是否有 HTTP/HTTPS 或 SOCKS 代理；有代理先确认作用域
    （临时命令 / 当前 shell / 项目配置）再用，复用已有代理环境变量，未经允许不写全局
    git 配置、不持久化凭证；没有代理就给出离线 / 本地缓存选项，并报告确切缺什么。
-2. HuggingFace 401：缺 Read token——在 dsh 配置里填 \`tool-workload-integration\` 的
-   \`hfToken\`，或在 dsh 启动环境里 \`export HF_TOKEN\`，然后重试。404 = 模型 id 错误，
+2. HuggingFace 401：缺 Read token——在 dsh 配置（config.yml）里填
+   \`tool-workload-integration\` 的 \`hfToken\`，然后重试。404 = 模型 id 错误，
    回到 \`buckyball_model_info\` 核对。
 3. 工具报 ENOENT / 目录缺失：多半是 repoPath 指向错误检出——确认配置里
    \`tool-workload-integration\` 的 \`repoPath\` 是本地 buckyball 检出根。
