@@ -9,7 +9,7 @@
 
 /**
  * Build the success-experience prompt for one audited ball.
- * @param repoPath - absolute path of the local buckyball checkout.
+ * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
  * @param ball - ball directory name under `examples/balls/`.
  * @param core - target core directory name under `examples/cores/`.
  * @returns the success-experience text.

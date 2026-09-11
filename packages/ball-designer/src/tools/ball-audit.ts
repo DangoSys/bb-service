@@ -80,13 +80,14 @@
  *
  * Strictly read-only. Artifact existence is a failed check, not an error:
  * a missing ball/core directory reports REQUIRES FIX. Only repo-level
- * structure throws (with a repoPath hint): `examples/balls/`,
+ * structure throws (with a resolved-path hint): `examples/balls/`,
  * `examples/cores/`, `examples/chips/`, the isa directory, or registry damage
  * (thrown by the registry reader shared with `ball-index` / `isa-occupancy`).
  * @module dsh-ball-designer/tools/ball-audit
  */
 
 import { join, relative, resolve } from 'node:path'
+import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { isDirectory, isFile, isSafeSegmentName, listDirectory, readTextFile, resolveWithin } from './fs-util.ts'
 import {
@@ -98,12 +99,7 @@ import {
 } from './ball-index.ts'
 import { BALL_ISA_MACRO_PATTERN, ISA_FILE_PATTERN } from './isa-occupancy.ts'
 import { parseToml, tomlArray, tomlNumber, tomlString, tomlTable, type TomlTable } from './toml-mini.ts'
-
-/** Plugin config slice this tool needs. */
-interface BallAuditConfig {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
-}
+import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
 
 /** One audit check outcome. */
 interface AuditCheck {
@@ -1507,7 +1503,7 @@ async function runBallAudit(repo: string, ball: string, core: string, chip?: str
 }
 
 /** Build the `buckyball_ball_audit` tool definition. */
-export function defineBallAuditTool(config: BallAuditConfig) {
+export function defineBallAuditTool(ctx: Context, config: RepoPathConfig) {
   return defineTool({
     name: 'buckyball_ball_audit',
     description:
@@ -1573,9 +1569,9 @@ export function defineBallAuditTool(config: BallAuditConfig) {
       if (args.chip !== undefined && !isSafeSegmentName(args.chip)) {
         throw new Error(`invalid chip directory name: ${args.chip}`)
       }
-      const repo = resolve(config.repoPath)
+      const repo = resolve(resolveRepoPath(ctx, config))
       // Repo-level structure: missing entirely means the checkout itself is
-      // wrong, so throw with a repoPath hint instead of reporting per-ball
+      // wrong, so throw with a path hint instead of reporting per-ball
       // failures against the wrong tree.
       for (const dir of [
         join(repo, 'examples/balls'),
@@ -1586,7 +1582,7 @@ export function defineBallAuditTool(config: BallAuditConfig) {
         if (!(await isDirectory(dir))) {
           throw new Error(
             `buckyball_ball_audit: ${dir} does not exist` +
-              ` — check the plugin config repoPath (currently "${config.repoPath}")`,
+              ` — the resolved buckyball checkout is "${repo}" (config.repoPath override or the env-builder selection)`,
           )
         }
       }

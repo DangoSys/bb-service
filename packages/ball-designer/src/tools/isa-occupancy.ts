@@ -55,15 +55,11 @@
  */
 
 import { join, relative, resolve } from 'node:path'
+import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { isDirectory, listDirectory, readTextFile } from './fs-util.ts'
 import { listBalldomainRegistries } from './ball-index.ts'
-
-/** Plugin config slice this tool needs. */
-interface IsaOccupancyConfig {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
-}
+import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
 
 /**
  * One isa macro file: a base `.c` under `bb-tests/workloads/lib/bbhw/isa/` or
@@ -290,7 +286,7 @@ async function listRegistryClaims(repo: string): Promise<ClaimedRegistry[]> {
 }
 
 /** Build the `buckyball_isa_occupancy` tool definition. */
-export function defineIsaOccupancyTool(config: IsaOccupancyConfig) {
+export function defineIsaOccupancyTool(ctx: Context, config: RepoPathConfig) {
   return defineTool({
     name: 'buckyball_isa_occupancy',
     description:
@@ -310,27 +306,19 @@ export function defineIsaOccupancyTool(config: IsaOccupancyConfig) {
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(_args, exec) {
-      const repo = resolve(config.repoPath)
+      const repo = resolve(resolveRepoPath(ctx, config))
+      const pathNote = ` — the resolved buckyball checkout is "${repo}" (config.repoPath override or the env-builder selection)`
       const isaDir = join(repo, 'bb-tests/workloads/lib/bbhw/isa')
       if (!(await isDirectory(isaDir))) {
-        throw new Error(
-          `buckyball_isa_occupancy: ${isaDir} does not exist` +
-            ` — check the plugin config repoPath (currently "${config.repoPath}")`,
-        )
+        throw new Error(`buckyball_isa_occupancy: ${isaDir} does not exist` + pathNote)
       }
       const ballsDir = join(repo, 'examples/balls')
       if (!(await isDirectory(ballsDir))) {
-        throw new Error(
-          `buckyball_isa_occupancy: ${ballsDir} does not exist` +
-            ` — check the plugin config repoPath (currently "${config.repoPath}")`,
-        )
+        throw new Error(`buckyball_isa_occupancy: ${ballsDir} does not exist` + pathNote)
       }
       const coresDir = join(repo, 'examples/cores')
       if (!(await isDirectory(coresDir))) {
-        throw new Error(
-          `buckyball_isa_occupancy: ${coresDir} does not exist` +
-            ` — check the plugin config repoPath (currently "${config.repoPath}")`,
-        )
+        throw new Error(`buckyball_isa_occupancy: ${coresDir} does not exist` + pathNote)
       }
       const claims = await listRegistryClaims(repo)
 

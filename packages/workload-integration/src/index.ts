@@ -20,6 +20,7 @@ import { hintsPromptText } from './prompts/0-hints.prompts.ts'
 import { succExpPromptText } from './prompts/1.0-succ-exp.prompts.ts'
 import { failExpPromptText } from './prompts/1.1-fail-exp.prompts.ts'
 import { verifyPromptText } from './prompts/2-verify.prompts.ts'
+import { tryResolveRepoPath } from './repo-path.ts'
 import { defineModelInfoTool } from './tools/model-info.ts'
 import { defineExistingModelsIndexTool } from './tools/existing-models-index.ts'
 import { defineWorkloadAuditTool } from './tools/workload-audit.ts'
@@ -28,8 +29,8 @@ export const name = 'tool-workload-integration'
 export const inject = ['tools']
 
 export interface Config {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
+  /** Explicit buckyball checkout path for headless/CI profiles; the env-builder selection supplies it otherwise. */
+  repoPath?: string
   /** HuggingFace fetch timeout in milliseconds. */
   fetchTimeoutMs: number
   /** HuggingFace Read token; anonymous access when unset or empty. */
@@ -40,10 +41,10 @@ export interface Config {
 
 /** Schemastery configuration for the buckyball plugin. */
 export const Config: z<Config> = z.object({
-  // `.required()`: the schemastery fork only rejects missing keys carrying
-  // meta.required, and repoPath is load-bearing — without it every tool would
-  // resolve a bogus repoPath instead of failing at load time.
-  repoPath: z.string().required(),
+  // repoPath stays optional: interactive sessions resolve the checkout from
+  // the env-builder selection at tool-call time; the key is the explicit
+  // override for headless/CI profiles without env-builder.
+  repoPath: z.string().description('buckyball checkout path override for headless/CI profiles'),
   fetchTimeoutMs: z.number().default(30000),
   // hfToken / hfEndpoint stay optional: anonymous HuggingFace access works
   // for public models, so a missing token must not fail plugin load. The key
@@ -73,8 +74,8 @@ function resultText(result: ToolExecutionResult): string {
  */
 export function apply(ctx: Context, config: Config): void {
   ctx.tools.register(defineModelInfoTool(config))
-  ctx.tools.register(defineExistingModelsIndexTool(config))
-  ctx.tools.register(defineWorkloadAuditTool(config))
+  ctx.tools.register(defineExistingModelsIndexTool(ctx, config))
+  ctx.tools.register(defineWorkloadAuditTool(ctx, config))
 
   ctx.on('tools/result', (exec: ToolExecution, result: ToolExecutionResult) => {
     const agent = exec.agent
@@ -102,7 +103,7 @@ export function apply(ctx: Context, config: Config): void {
       injectPrompt(
         result.isError
           ? failExpPromptText(`${exec.name} ${JSON.stringify(exec.arguments)}`)
-          : hintsPromptText(config.repoPath),
+          : hintsPromptText(tryResolveRepoPath(ctx, config) ?? '$BB'),
       )
       return
     }
@@ -116,7 +117,7 @@ export function apply(ctx: Context, config: Config): void {
     const { model } = exec.arguments as { model: string }
     const text = resultText(result)
     // [verify prompt] after audit ACCEPT; [succ-exp prompt] after REQUIRES FIX
-    if (text.includes('result: ACCEPT')) injectPrompt(verifyPromptText(config.repoPath, model))
+    if (text.includes('result: ACCEPT')) injectPrompt(verifyPromptText(tryResolveRepoPath(ctx, config) ?? '$BB', model))
     else if (text.includes('result: REQUIRES FIX')) injectPrompt(succExpPromptText(model))
   })
 }

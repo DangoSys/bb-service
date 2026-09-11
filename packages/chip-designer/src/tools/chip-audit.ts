@@ -41,17 +41,13 @@
  */
 
 import { join, relative, resolve } from 'node:path'
+import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { isDirectory, isFile, isSafeSegmentName, readTextFile, resolveWithin } from './fs-util.ts'
 import { parseToml, tomlArray, tomlNumber, tomlString, tomlTable, type TomlTable } from './toml-mini.ts'
 import { parseBalldomainRegistry, parseBankGeometry, type BankGeometry, type BallEntry } from './core-ball-index.ts'
 import { walkDesignChain } from './design-chain.ts'
-
-/** Plugin config slice this tool needs. */
-interface ChipAuditConfig {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
-}
+import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
 
 /** One audit check outcome. */
 interface AuditCheck {
@@ -841,7 +837,7 @@ function validateCapacityArgument(capacity: unknown): CapacityBlock[] {
 }
 
 /** Build the `buckyball_chip_audit` tool definition. */
-export function defineChipAuditTool(config: ChipAuditConfig) {
+export function defineChipAuditTool(ctx: Context, config: RepoPathConfig) {
   return defineTool({
     name: 'buckyball_chip_audit',
     description:
@@ -895,7 +891,7 @@ export function defineChipAuditTool(config: ChipAuditConfig) {
       // confine the composed chip directory inside the repository root.
       if (!isSafeSegmentName(args.chip)) throw new Error(`invalid chip directory name: ${args.chip}`)
       const capacity = args.capacity === undefined ? [] : validateCapacityArgument(args.capacity)
-      const repo = resolve(config.repoPath)
+      const repo = resolve(resolveRepoPath(ctx, config))
       const report = await runAudit(repo, args.chip, capacity)
       exec.signal.throwIfAborted()
       return JSON.stringify(report, null, 2)

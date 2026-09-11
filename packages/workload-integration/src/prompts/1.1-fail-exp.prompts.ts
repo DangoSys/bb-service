@@ -24,8 +24,9 @@ export function failExpPromptText(operation: string): string {
 2. HuggingFace 401：缺 Read token——在 dsh 配置（config.yml）里填
    \`tool-workload-integration\` 的 \`hfToken\`，然后重试。404 = 模型 id 错误，
    回到 \`buckyball_model_info\` 核对。
-3. 工具报 ENOENT / 目录缺失：多半是 repoPath 指向错误检出——确认配置里
-   \`tool-workload-integration\` 的 \`repoPath\` 是本地 buckyball 检出根。
+3. 工具报 ENOENT / 目录缺失：多半是 buckyball 检出路径指向错误检出——交互会话里该路径来自
+   env-builder 的当前选择，用 \`env_select\` / \`env_select_repo\` 重新选择正确的环境与仓库
+   （\`env_ensure_component\` 返回实际检出路径）；headless 配置档则核对插件配置的 \`repoPath\`。
 4. \`buckyball_workload_audit\` 返回 REQUIRES FIX：按列出的失败项修复后重跑 audit；
    未 \`ACCEPT\` 不得声称完成、不得进入交付。
 5. 推送 / \`gh pr create\` 失败：停下并如实报告，不要假装已交付。`

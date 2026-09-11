@@ -10,7 +10,7 @@
 
 /**
  * Build the success-experience text for one accepted chip.
- * @param repoPath - absolute path of the local buckyball checkout.
+ * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
  * @param chip - the chip directory name the audit just accepted.
  * @returns the delivery-recipe text.
  */

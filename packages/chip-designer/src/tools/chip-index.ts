@@ -18,16 +18,12 @@
  */
 
 import { join, relative, resolve } from 'node:path'
+import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { isDirectory, isFile, listDirectory, readTextFile } from './fs-util.ts'
 import { parseToml, tomlString, tomlTable, type TomlTable } from './toml-mini.ts'
 import { walkDesignChain, type ChainTile } from './design-chain.ts'
-
-/** Plugin config slice this tool needs. */
-interface ChipIndexConfig {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
-}
+import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
 
 /** Design-chain summary for one chip. */
 interface DesignSummary {
@@ -122,7 +118,7 @@ async function summarizeChip(repo: string, chipDirName: string): Promise<ChipSum
 }
 
 /** Build the `buckyball_chip_index` tool definition. */
-export function defineChipIndexTool(config: ChipIndexConfig) {
+export function defineChipIndexTool(ctx: Context, config: RepoPathConfig) {
   return defineTool({
     name: 'buckyball_chip_index',
     description:
@@ -136,12 +132,12 @@ export function defineChipIndexTool(config: ChipIndexConfig) {
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(_args, exec) {
-      const repo = resolve(config.repoPath)
+      const repo = resolve(resolveRepoPath(ctx, config))
       const chipsDir = join(repo, 'examples/chips')
       if (!(await isDirectory(chipsDir))) {
         throw new Error(
           `buckyball_chip_index: ${chipsDir} does not exist` +
-            ` — check the plugin config repoPath (currently "${config.repoPath}")`,
+            ` — the resolved buckyball checkout is "${repo}" (config.repoPath override or the env-builder selection)`,
         )
       }
       const chipNames = (await listDirectory(chipsDir))
