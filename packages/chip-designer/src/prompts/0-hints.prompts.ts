@@ -126,7 +126,7 @@ non-goals。契约一旦锁定不得再由下游自行变更；契约必须逐�
 /**
  * Build the success-path hints injected after a grounding tool returns.
  * @param toolName - the tool whose success triggered the injection.
- * @param repoPath - absolute path of the local buckyball checkout.
+ * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
  * @returns the hints text for that stage of the workflow.
  */
 export function hintsPromptText(toolName: string, repoPath: string): string {

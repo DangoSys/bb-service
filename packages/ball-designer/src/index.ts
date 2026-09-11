@@ -29,6 +29,7 @@ import { hintsPromptText } from './prompts/0-hints.prompts.ts'
 import { succExpPromptText } from './prompts/1.0-succ-exp.prompts.ts'
 import { failExpPromptText } from './prompts/1.1-fail-exp.prompts.ts'
 import { verifyPromptText } from './prompts/2-verify.prompts.ts'
+import { tryResolveRepoPath } from './repo-path.ts'
 import { defineBallAuditTool } from './tools/ball-audit.ts'
 import { defineBallIndexTool } from './tools/ball-index.ts'
 import { defineIsaOccupancyTool } from './tools/isa-occupancy.ts'
@@ -37,16 +38,16 @@ export const name = 'tool-ball-designer'
 export const inject = ['tools', 'systemPrompt']
 
 export interface Config {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
+  /** Explicit buckyball checkout path for headless/CI profiles; the env-builder selection supplies it otherwise. */
+  repoPath?: string
 }
 
 /** Schemastery configuration for the ball-designer plugin. */
 export const Config: z<Config> = z.object({
-  // `.required()`: the schemastery fork only rejects missing keys carrying
-  // meta.required, and repoPath is load-bearing — without it every tool would
-  // resolve a bogus repoPath instead of failing at load time.
-  repoPath: z.string().required(),
+  // repoPath stays optional: interactive sessions resolve the checkout from
+  // the env-builder selection at tool-call time; the key is the explicit
+  // override for headless/CI profiles without env-builder.
+  repoPath: z.string().description('buckyball checkout path override for headless/CI profiles'),
 })
 
 /**
@@ -57,6 +58,9 @@ export const Config: z<Config> = z.object({
  * @param config - validated plugin configuration.
  */
 export function apply(ctx: Context, config: Config): void {
+  // The static core is composed at load: only an explicit repoPath override is
+  // embedded (the env-builder selection is runtime state that would go stale
+  // in a static section); without one the text speaks of the symbolic `$BB`.
   ctx.systemPrompt.section({
     name: 'buckyball:ball-designer',
     // Order 62: the workload band sits at 60 and chip-designer at 61, so the
@@ -66,9 +70,9 @@ export function apply(ctx: Context, config: Config): void {
     order: 62,
     text: playbookText(config.repoPath),
   })
-  ctx.tools.register(defineBallIndexTool(config))
-  ctx.tools.register(defineIsaOccupancyTool(config))
-  ctx.tools.register(defineBallAuditTool(config))
+  ctx.tools.register(defineBallIndexTool(ctx, config))
+  ctx.tools.register(defineIsaOccupancyTool(ctx, config))
+  ctx.tools.register(defineBallAuditTool(ctx, config))
 
   ctx.on('tools/result', (exec: ToolExecution, result: ToolExecutionResult) => {
     if (!exec.agent) return
@@ -88,7 +92,7 @@ export function apply(ctx: Context, config: Config): void {
     // contract lock and the stage map.
     if (exec.name === 'buckyball_ball_index' || exec.name === 'buckyball_isa_occupancy') {
       if (result.isError) return
-      injectPrompt(hintsPromptText(config.repoPath))
+      injectPrompt(hintsPromptText(tryResolveRepoPath(ctx, config) ?? '$BB'))
       return
     }
 
@@ -96,15 +100,16 @@ export function apply(ctx: Context, config: Config): void {
     // [audit REQUIRES FIX or tool error].
     if (exec.name === 'buckyball_ball_audit') {
       const { ball, core } = exec.arguments as { ball?: string; core?: string }
+      const repoPath = tryResolveRepoPath(ctx, config) ?? '$BB'
       if (result.isError) {
-        injectPrompt(failExpPromptText(config.repoPath, `buckyball_ball_audit(${ball}, ${core})`))
+        injectPrompt(failExpPromptText(repoPath, `buckyball_ball_audit(${ball}, ${core})`))
         return
       }
       const text = result.content.map(block => (block.type === 'text' ? block.text : '')).join('\n')
       if (/"result"\s*:\s*"ACCEPT"/.test(text)) {
-        injectPrompt(succExpPromptText(config.repoPath, ball ?? '<ball>', core ?? '<core>'))
+        injectPrompt(succExpPromptText(repoPath, ball ?? '<ball>', core ?? '<core>'))
       } else {
-        injectPrompt(failExpPromptText(config.repoPath, `buckyball_ball_audit REQUIRES FIX (${ball}, ${core})`))
+        injectPrompt(failExpPromptText(repoPath, `buckyball_ball_audit REQUIRES FIX (${ball}, ${core})`))
       }
       return
     }
@@ -116,7 +121,8 @@ export function apply(ctx: Context, config: Config): void {
     if (exec.name === 'bash') {
       const { command } = exec.arguments as { command: string }
       if (!/\bgit\s+push\b/.test(command) && !/\bgh\s+pr\s+(create|edit|ready)\b/.test(command)) return
-      injectPrompt(result.isError ? failExpPromptText(config.repoPath, command) : verifyPromptText())
+      const repoPath = tryResolveRepoPath(ctx, config) ?? '$BB'
+      injectPrompt(result.isError ? failExpPromptText(repoPath, command) : verifyPromptText())
     }
   })
 }

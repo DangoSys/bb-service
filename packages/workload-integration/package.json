@@ -27,6 +27,7 @@
     "tsdown": "^0.15.0",
     "typescript": "^5.9.0",
     "undici": "^7.16.0",
+    "@dangosys/dsh-env-builder": "link:../env-builder",
     "@deepseek-ai/cordis": "link:../../thirdparty/deepseek-harness/vendor/cordis",
     "@deepseek-ai/dsh-llm": "link:../../thirdparty/deepseek-harness/packages/llm/llm",
     "@deepseek-ai/dsh-tools": "link:../../thirdparty/deepseek-harness/packages/core/tools",

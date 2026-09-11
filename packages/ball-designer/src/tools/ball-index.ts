@@ -29,15 +29,11 @@
  */
 
 import { dirname, join, relative, resolve } from 'node:path'
+import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { isDirectory, isFile, isSafeSegmentName, listDirectory, readTextFile, resolveInsideRepo } from './fs-util.ts'
 import { parseToml, tomlArray, tomlNumber, tomlString, tomlTable } from './toml-mini.ts'
-
-/** Plugin config slice this tool needs. */
-interface BallIndexConfig {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
-}
+import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
 
 /** One ballISA row as needed by the ball index tools (mnemonic/funct7). */
 interface RegistryIsaRow {
@@ -316,7 +312,7 @@ async function summarizeBall(repo: string, registries: BalldomainRegistry[], bal
 }
 
 /** Build the `buckyball_ball_index` tool definition. */
-export function defineBallIndexTool(config: BallIndexConfig) {
+export function defineBallIndexTool(ctx: Context, config: RepoPathConfig) {
   return defineTool({
     name: 'buckyball_ball_index',
     description:
@@ -334,20 +330,15 @@ export function defineBallIndexTool(config: BallIndexConfig) {
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(_args, exec) {
-      const repo = resolve(config.repoPath)
+      const repo = resolve(resolveRepoPath(ctx, config))
+      const pathNote = ` — the resolved buckyball checkout is "${repo}" (config.repoPath override or the env-builder selection)`
       const ballsDir = join(repo, 'examples/balls')
       if (!(await isDirectory(ballsDir))) {
-        throw new Error(
-          `buckyball_ball_index: ${ballsDir} does not exist` +
-            ` — check the plugin config repoPath (currently "${config.repoPath}")`,
-        )
+        throw new Error(`buckyball_ball_index: ${ballsDir} does not exist` + pathNote)
       }
       const coresDir = join(repo, 'examples/cores')
       if (!(await isDirectory(coresDir))) {
-        throw new Error(
-          `buckyball_ball_index: ${coresDir} does not exist` +
-            ` — check the plugin config repoPath (currently "${config.repoPath}")`,
-        )
+        throw new Error(`buckyball_ball_index: ${coresDir} does not exist` + pathNote)
       }
       const registries = await listBalldomainRegistries(repo)
       const ballNames = (await listDirectory(ballsDir))

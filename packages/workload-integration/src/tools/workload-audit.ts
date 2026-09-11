@@ -8,12 +8,9 @@
 
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-
-interface WorkloadAuditConfig {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
-}
+import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
 
 function isWithin(parent: string, child: string): boolean {
   const path = relative(parent, child)
@@ -52,7 +49,7 @@ const REQUIRED_FILE_KINDS: { label: string; test: (name: string) => boolean }[] 
 ]
 
 /** Build the `buckyball_workload_audit` tool definition. */
-export function defineWorkloadAuditTool(config: WorkloadAuditConfig) {
+export function defineWorkloadAuditTool(ctx: Context, config: RepoPathConfig) {
   return defineTool({
     name: 'buckyball_workload_audit',
     description:
@@ -89,7 +86,7 @@ export function defineWorkloadAuditTool(config: WorkloadAuditConfig) {
         throw new Error(`invalid model directory name: ${args.model}`)
       if (args.reproduceCommand.trim() === '') throw new Error('reproduceCommand must not be empty')
 
-      const modelsRoot = join(config.repoPath, 'bb-tests/workloads/src/ModelTest/e2e/models/models')
+      const modelsRoot = join(resolveRepoPath(ctx, config), 'bb-tests/workloads/src/ModelTest/e2e/models/models')
       const modelDir = join(modelsRoot, args.model)
       const lines = [`# Buckyball workload audit: ${args.model}`]
       const failures: string[] = []

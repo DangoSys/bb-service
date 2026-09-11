@@ -9,17 +9,26 @@
 
 /**
  * Build the static core section with the deployment repository path.
- * @param repoPath - absolute path of the local buckyball checkout.
+ * @param repoPath - absolute path of the local buckyball checkout; undefined
+ *   leaves the symbolic `$BB` token, defined inline for the agent.
  * @returns the prompt section text.
  */
-export function corePromptText(repoPath: string): string {
-  const chipsRoot = `${repoPath}/examples/chips`
-  return `# Buckyball 新芯片设计（chip lead）
+export function corePromptText(repoPath?: string): string {
+  const bb = repoPath ?? '$BB'
+  const chipsRoot = `${bb}/examples/chips`
+  // The path source must be stated whenever the concrete path is unknown.
+  const bbNote =
+    repoPath === undefined
+      ? '\n\n`$BB` = 本会话 buckyball 检出根：由 env-builder 的当前选择决定（先 `env_select` 选环境、' +
+        '`env_select_repo` 选 buckyball 仓库，`env_ensure_component` 返回检出路径；本插件的 ' +
+        '`buckyball_*` 工具自动作用于该检出）。'
+      : ''
+  return `# Buckyball 新芯片设计（chip lead）${bbNote}
 
 ## 角色与写集边界
 
 你是 **chip lead**：只负责方案论证、契约、骨架、派发与验收。不写 core / ball 的实现
-（那是派发给 ball designer 的工作），不改 \`${repoPath}/arch/src/main/scala/framework/\`
+（那是派发给 ball designer 的工作），不改 \`${bb}/arch/src/main/scala/framework/\`
 下任何文件；缺口留给主线或新 ball，不从 chip 目录打补丁。
 
 你的写集：\`${chipsRoot}/<chip>/**\` + bind 轮的 bbdev / e2e gitlink 与其配套文件。

@@ -36,16 +36,16 @@ export const name = 'pr-reviewer'
 export const inject = ['systemPrompt', 'tools']
 
 export interface Config {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
+  /** Explicit buckyball checkout path for headless/CI profiles; the env-builder selection supplies it otherwise. */
+  repoPath?: string
 }
 
 /** Schemastery configuration for the pr-reviewer plugin. */
 export const Config: z<Config> = z.object({
-  // `.required()`: repoPath is load-bearing — the playbook grounds out-of-diff
-  // facts in the live repo, so a missing key fails at load time instead of
-  // letting every review run against a bogus path.
-  repoPath: z.string().required(),
+  // repoPath stays optional: interactive sessions take the checkout from the
+  // env-builder selection (the playbook speaks of the symbolic `$BB`); the key
+  // is the explicit override for headless/CI profiles without env-builder.
+  repoPath: z.string().description('buckyball checkout path override for headless/CI profiles'),
 })
 
 /** The four stage skills of the review flow. */

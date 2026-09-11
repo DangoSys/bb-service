@@ -26,15 +26,11 @@
  */
 
 import { join, relative, resolve } from 'node:path'
+import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { isDirectory, isFile, listDirectory, readTextFile, resolveInsideRepo } from './fs-util.ts'
 import { parseToml, tomlArray, tomlNumber, tomlString, tomlTable, type TomlTable } from './toml-mini.ts'
-
-/** Plugin config slice this tool needs. */
-interface CoreBallIndexConfig {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
-}
+import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
 
 /** One ballISA row (mnemonic/funct7 encoding, attached to a registered ball). */
 interface BallIsaEntry {
@@ -337,7 +333,7 @@ async function summarizeCore(repo: string, coreName: string): Promise<CoreSummar
 }
 
 /** Build the `buckyball_core_ball_index` tool definition. */
-export function defineCoreBallIndexTool(config: CoreBallIndexConfig) {
+export function defineCoreBallIndexTool(ctx: Context, config: RepoPathConfig) {
   return defineTool({
     name: 'buckyball_core_ball_index',
     description:
@@ -356,12 +352,12 @@ export function defineCoreBallIndexTool(config: CoreBallIndexConfig) {
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(_args, exec) {
-      const repo = resolve(config.repoPath)
+      const repo = resolve(resolveRepoPath(ctx, config))
       const coresDir = join(repo, 'examples/cores')
       if (!(await isDirectory(coresDir))) {
         throw new Error(
           `buckyball_core_ball_index: ${coresDir} does not exist` +
-            ` — check the plugin config repoPath (currently "${config.repoPath}")`,
+            ` — the resolved buckyball checkout is "${repo}" (config.repoPath override or the env-builder selection)`,
         )
       }
       const coreNames = (await listDirectory(coresDir))

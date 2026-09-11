@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@dangosys/dsh-env-builder':
+        specifier: link:../env-builder
+        version: link:../env-builder
       '@deepseek-ai/cordis':
         specifier: link:../../thirdparty/deepseek-harness/vendor/cordis
         version: link:../../thirdparty/deepseek-harness/vendor/cordis

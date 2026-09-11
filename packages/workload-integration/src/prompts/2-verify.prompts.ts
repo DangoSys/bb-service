@@ -7,7 +7,7 @@
 
 /**
  * Build the verify checklist with the deployment repository path.
- * @param repoPath - absolute path of the local buckyball checkout.
+ * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
  * @param model - the new model directory name under models/models.
  * @returns the prompt text.
  */

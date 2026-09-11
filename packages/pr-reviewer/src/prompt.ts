@@ -15,10 +15,17 @@ import { verifyPromptText } from './prompts/2-verify.prompts.ts'
 
 /**
  * Build the static core of the review playbook.
- * @param repoPath - absolute path of the local buckyball checkout ($BB below).
+ * @param repoPath - absolute path of the local buckyball checkout ($BB below);
+ *   undefined defines `$BB` as the env-builder current selection's checkout.
  * @returns the prompt section text.
  */
-export function playbookText(repoPath: string): string {
+export function playbookText(repoPath?: string): string {
+  // The path source must be stated whenever the concrete path is unknown.
+  const bbDefinition =
+    repoPath === undefined
+      ? '`$BB` = 本会话 buckyball 检出根：由 env-builder 的当前选择决定（先 `env_select` 选环境、' +
+        '`env_select_repo` 选 buckyball 仓库，`env_ensure_component` 返回检出路径）'
+      : `\`$BB\` = ${repoPath}`
   return `# Buckyball PR 提交前审查
 
 你是 PR 提交前的纯内容审查者。读调用方给的输入，逐条跑检查，只报实质问题，不改任何代码。
@@ -34,7 +41,7 @@ export function playbookText(repoPath: string): string {
 1. 按阶段调对应 skill 逐条执行：workload → \`review-workload\`，chip → \`review-chip\`，
    ball → \`review-ball\`，verify → \`review-verify\`。
 2. 每条检查先看 diff 能判的直接判；diff 判不了的，去活仓库只读核对
-   （\`$BB\` = ${repoPath}，只用读命令：git show / git ls-tree / grep / sed / find）。
+   （${bbDefinition}，只用读命令：git show / git ls-tree / grep / sed / find）。
 
 ## 报告范围
 

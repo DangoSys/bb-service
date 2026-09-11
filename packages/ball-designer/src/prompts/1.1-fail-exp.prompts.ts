@@ -9,7 +9,7 @@
 
 /**
  * Build the failure-experience prompt.
- * @param repoPath - absolute path of the local buckyball checkout.
+ * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
  * @param operation - the failed operation (audit call or shell command), when known.
  * @returns the failure-playbook text.
  */

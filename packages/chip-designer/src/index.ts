@@ -30,6 +30,7 @@ import { hintsPromptText } from './prompts/0-hints.prompts.js'
 import { succExpPromptText } from './prompts/1.0-succ-exp.prompts.js'
 import { failExpPromptText } from './prompts/1.1-fail-exp.prompts.js'
 import { verifyPromptText } from './prompts/2-verify.prompts.js'
+import { tryResolveRepoPath } from './repo-path.ts'
 import { defineChipAuditTool } from './tools/chip-audit.ts'
 import { defineChipIndexTool } from './tools/chip-index.ts'
 import { defineCoreBallIndexTool } from './tools/core-ball-index.ts'
@@ -38,16 +39,16 @@ export const name = 'tool-chip-designer'
 export const inject = ['tools', 'systemPrompt']
 
 export interface Config {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
+  /** Explicit buckyball checkout path for headless/CI profiles; the env-builder selection supplies it otherwise. */
+  repoPath?: string
 }
 
 /** Schemastery configuration for the chip-designer plugin. */
 export const Config: z<Config> = z.object({
-  // `.required()`: the schemastery fork only rejects missing keys carrying
-  // meta.required, and repoPath is load-bearing — without it every tool would
-  // resolve a bogus repoPath instead of failing at load time.
-  repoPath: z.string().required(),
+  // repoPath stays optional: interactive sessions resolve the checkout from
+  // the env-builder selection at tool-call time; the key is the explicit
+  // override for headless/CI profiles without env-builder.
+  repoPath: z.string().description('buckyball checkout path override for headless/CI profiles'),
 })
 
 /** Delivery commands whose result gates the round (verify on success, failure playbook on error). */
@@ -77,14 +78,17 @@ function auditVerdict(result: ToolExecutionResult): 'ACCEPT' | 'REQUIRES FIX' | 
  * @param config - validated plugin configuration.
  */
 export function apply(ctx: Context, config: Config): void {
+  // The static core is composed at load: only an explicit repoPath override is
+  // embedded (the env-builder selection is runtime state that would go stale
+  // in a static section); without one the text speaks of the symbolic `$BB`.
   ctx.systemPrompt.section({
     name: 'buckyball:chip-designer',
     order: 61,
     text: corePromptText(config.repoPath),
   })
-  ctx.tools.register(defineChipIndexTool(config))
-  ctx.tools.register(defineCoreBallIndexTool(config))
-  ctx.tools.register(defineChipAuditTool(config))
+  ctx.tools.register(defineChipIndexTool(ctx, config))
+  ctx.tools.register(defineCoreBallIndexTool(ctx, config))
+  ctx.tools.register(defineChipAuditTool(ctx, config))
 
   ctx.on('tools/result', (exec: ToolExecution, result: ToolExecutionResult) => {
     if (!exec.agent) return
@@ -104,19 +108,18 @@ export function apply(ctx: Context, config: Config): void {
     // builds — a failing one means the workflow drifted off-script).
     if (exec.name === 'bash') {
       const { command } = exec.arguments as { command: string }
+      const repoPath = tryResolveRepoPath(ctx, config) ?? '$BB'
       if (DELIVERY_COMMAND.test(command)) {
-        prepend(
-          result.isError ? failExpPromptText(config.repoPath, command) : verifyPromptText(config.repoPath, command),
-        )
+        prepend(result.isError ? failExpPromptText(repoPath, command) : verifyPromptText(repoPath, command))
       } else if (result.isError && BUILD_COMMAND.test(command)) {
-        prepend(failExpPromptText(config.repoPath, command))
+        prepend(failExpPromptText(repoPath, command))
       }
       return
     }
 
     // [hints prompt] after a grounding index tool succeeds.
     if (exec.name === 'buckyball_chip_index' || exec.name === 'buckyball_core_ball_index') {
-      if (!result.isError) prepend(hintsPromptText(exec.name, config.repoPath))
+      if (!result.isError) prepend(hintsPromptText(exec.name, tryResolveRepoPath(ctx, config) ?? '$BB'))
       return
     }
 
@@ -125,10 +128,11 @@ export function apply(ctx: Context, config: Config): void {
     if (exec.name !== 'buckyball_chip_audit') return
     const { chip } = exec.arguments as { chip: string }
     const verdict = auditVerdict(result)
+    const repoPath = tryResolveRepoPath(ctx, config) ?? '$BB'
     prepend(
       verdict === 'ACCEPT'
-        ? succExpPromptText(config.repoPath, chip)
-        : failExpPromptText(config.repoPath, `buckyball_chip_audit(${chip})`),
+        ? succExpPromptText(repoPath, chip)
+        : failExpPromptText(repoPath, `buckyball_chip_audit(${chip})`),
     )
   })
 }

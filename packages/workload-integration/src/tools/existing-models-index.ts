@@ -7,16 +7,12 @@
 
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-
-/** Plugin config slice this tool needs. */
-interface ExistingModelsIndexConfig {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
-}
+import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
 
 /** Build the `buckyball_existing_models_index` tool definition. */
-export function defineExistingModelsIndexTool(config: ExistingModelsIndexConfig) {
+export function defineExistingModelsIndexTool(ctx: Context, config: RepoPathConfig) {
   return defineTool({
     name: 'buckyball_existing_models_index',
     description:
@@ -28,14 +24,15 @@ export function defineExistingModelsIndexTool(config: ExistingModelsIndexConfig)
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(_args, exec) {
+      const repoPath = resolveRepoPath(ctx, config)
       // A wrong repoPath surfaces here as ENOENT naming the expected tree.
-      const modelsDir = join(config.repoPath, 'bb-tests/workloads/src/ModelTest/e2e/models/models')
+      const modelsDir = join(repoPath, 'bb-tests/workloads/src/ModelTest/e2e/models/models')
       const models = (await readdir(modelsDir, { withFileTypes: true }))
         .filter(entry => entry.isDirectory())
         .map(entry => entry.name)
         .sort()
 
-      const out = [`repo: ${config.repoPath}`, '', '## Existing ModelTest e2e models']
+      const out = [`repo: ${repoPath}`, '', '## Existing ModelTest e2e models']
       for (const model of models) {
         const entries = await readdir(join(modelsDir, model), { withFileTypes: true })
         const traits = [
