@@ -1,11 +1,11 @@
 /**
- * Success-experience prompt for the chip-designer workflow: what a good
+ * Success-experience prompt for the audit-accept situation: what a good
  * delivery looks like once the static audit accepts the chip.
  *
  * Injected after `buckyball_chip_audit` returns ACCEPT. Carries the proven
  * delivery recipe — the PR evidence manifest, the multi-round PR contract,
  * the optional model-binding round, and how a PASS report closes the task.
- * @module dsh-chip-designer/prompts/succ-exp
+ * @module dsh-chip-designer/prompts/audit-accept
  */
 
 /**
@@ -14,8 +14,7 @@
  * @param chip - the chip directory name the audit just accepted.
  * @returns the delivery-recipe text.
  */
-export function succExpPromptText(repoPath: string, chip: string): string {
-  const chipsRoot = `${repoPath}/examples/chips`
+export function auditAcceptPromptText(repoPath: string, chip: string): string {
   return `# chip-designer 交付手册（${chip} 静态验收 ACCEPT）
 
 \`buckyball_chip_audit\` 已 ACCEPT。交付 = 总结 + \`gh pr create\`（在 \`${repoPath}\`，
@@ -76,6 +75,6 @@ stem 的 \`bebop-bemu --sim --pk\`。绑定验收不由本插件 audit 判——
 交付后任务**不是**立即结束。验证结果以 **PR 评论**回流（verify-runner 会话执行
 白名单内的 bbdev 命令后回贴）：**PASS** = \`gh pr review\` 通过 + 证据（跑过的命令
 与结果）。任务收尾：把 PR 链接、audit 结果与验证证据写进最终总结，PASS 才收尾。
-\`chip:\` 字段取值 = \`${chipsRoot}/\` 下的目录名（\`examples/cores/\` 下的同名目录
-是 core、不算 chip）。FAIL 报告到手时，失败手册会随该轮 bash 结果注入。`
+FAIL 报告（PR 评论里的 \`VERDICT: FAIL\`）用 \`gh\` 读回时，对应的消费手册会随该条
+bash 结果注入。`
 }

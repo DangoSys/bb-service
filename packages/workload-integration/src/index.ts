@@ -4,9 +4,13 @@
  * Contributes three tools — `buckyball_model_info` (fetch a HuggingFace model
  * repo snapshot), `buckyball_existing_models_index` (list existing local e2e
  * models), and `buckyball_workload_audit` (read-only completion checks) — and
- * injects event-triggered prompts (hints / success-experience / failure
- * playbook / pre-delivery verify) off `tools/result`, following the
- * env-builder convention. Domain knowledge loads on demand via skills.
+ * injects event-triggered prompts off `tools/result`, following the
+ * env-builder convention: hints after a grounding-tool success, the
+ * network-download playbook after a failed HuggingFace fetch, the
+ * audit-reject playbook after a REQUIRES FIX verdict, success experience
+ * plus the pre-delivery checklist after an ACCEPT, and the delivery-failure
+ * playbook after a failed `gh pr create`. Domain knowledge loads on demand
+ * via skills.
  *
  * Named exports preserve loader injection metadata; no default export.
  * @module dsh-workload-integration
@@ -17,8 +21,10 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import z from '@deepseek-ai/schemastery'
 import { hintsPromptText } from './prompts/0-hints.prompts.ts'
-import { succExpPromptText } from './prompts/1.0-succ-exp.prompts.ts'
-import { failExpPromptText } from './prompts/1.1-fail-exp.prompts.ts'
+import { auditAcceptPromptText } from './prompts/1.0-audit-accept.prompts.ts'
+import { networkDownloadPromptText } from './prompts/1.1-network-download.prompts.ts'
+import { auditRejectPromptText } from './prompts/1.2-audit-reject.prompts.ts'
+import { deliveryFailurePromptText } from './prompts/1.3-delivery-failure.prompts.ts'
 import { verifyPromptText } from './prompts/2-verify.prompts.ts'
 import { tryResolveRepoPath } from './repo-path.ts'
 import { defineModelInfoTool } from './tools/model-info.ts'
@@ -57,8 +63,11 @@ export const Config: z<Config> = z.object({
 /** Grounding tools whose success injects the hints prompt. */
 const HINT_TOOLS = new Set(['buckyball_model_info', 'buckyball_existing_models_index'])
 
-/** Bash commands whose failure injects the failure playbook. */
-const FAILURE_COMMAND = /huggingface\.co|hf_hub_download|huggingface-cli|\bhf\s+download\b|\bgh\s+pr\s+create\b/
+/** Failed bash commands matching this pattern get the network-download playbook. */
+const HF_DOWNLOAD_COMMAND = /huggingface\.co|hf_hub_download|huggingface-cli|\bhf\s+download\b/
+
+/** Failed bash commands matching this pattern get the delivery-failure playbook. */
+const DELIVERY_COMMAND = /\bgh\s+pr\s+create\b/
 
 /** Join the settled result's text blocks for ACCEPT / REQUIRES FIX matching. */
 function resultText(result: ToolExecutionResult): string {
@@ -90,34 +99,46 @@ export function apply(ctx: Context, config: Config): void {
       )
     }
 
-    // [fail-exp prompt] after a failed HuggingFace download or `gh pr create`
+    // [1.1 network-download] after a failed HuggingFace download;
+    // [1.3 delivery-failure] after a failed `gh pr create`. Other bash
+    // failures carry no injection.
     if (exec.name === 'bash') {
       if (!result.isError) return
       const { command } = exec.arguments as { command: string }
-      if (FAILURE_COMMAND.test(command)) injectPrompt(failExpPromptText(command))
+      if (HF_DOWNLOAD_COMMAND.test(command)) injectPrompt(networkDownloadPromptText(command))
+      else if (DELIVERY_COMMAND.test(command)) injectPrompt(deliveryFailurePromptText(command))
       return
     }
 
-    // [hints prompt] after a grounding tool success; [fail-exp] on its error
+    // [0 hints] after a grounding-tool success. A model_info error is a
+    // HuggingFace fetch failure and gets [1.1 network-download]; an
+    // existing_models_index error is self-describing (its message names the
+    // missing tree or the checkout-selection fix) and gets nothing.
     if (HINT_TOOLS.has(exec.name)) {
-      injectPrompt(
-        result.isError
-          ? failExpPromptText(`${exec.name} ${JSON.stringify(exec.arguments)}`)
-          : hintsPromptText(tryResolveRepoPath(ctx, config) ?? '$BB'),
-      )
+      if (result.isError) {
+        if (exec.name === 'buckyball_model_info') {
+          injectPrompt(networkDownloadPromptText(`${exec.name} ${JSON.stringify(exec.arguments)}`))
+        }
+        return
+      }
+      injectPrompt(hintsPromptText(tryResolveRepoPath(ctx, config) ?? '$BB'))
       return
     }
 
     if (exec.name !== 'buckyball_workload_audit') return
-    // [fail-exp prompt] when the audit tool itself throws
-    if (result.isError) {
-      injectPrompt(failExpPromptText(`${exec.name} ${JSON.stringify(exec.arguments)}`))
-      return
-    }
+    // An errored audit is self-describing (bad arguments or an unresolved
+    // checkout) and gets nothing. REQUIRES FIX gets [1.2 audit-reject];
+    // ACCEPT gets [1.0 audit-accept] and the [2 verify] checklist — prepended
+    // verify-first so the audit-accept orientation is read ahead of the
+    // checklist (each prepend lands at the front of next-step).
+    if (result.isError) return
     const { model } = exec.arguments as { model: string }
     const text = resultText(result)
-    // [verify prompt] after audit ACCEPT; [succ-exp prompt] after REQUIRES FIX
-    if (text.includes('result: ACCEPT')) injectPrompt(verifyPromptText(tryResolveRepoPath(ctx, config) ?? '$BB', model))
-    else if (text.includes('result: REQUIRES FIX')) injectPrompt(succExpPromptText(model))
+    if (text.includes('result: REQUIRES FIX')) {
+      injectPrompt(auditRejectPromptText(model))
+    } else if (text.includes('result: ACCEPT')) {
+      injectPrompt(verifyPromptText(tryResolveRepoPath(ctx, config) ?? '$BB', model))
+      injectPrompt(auditAcceptPromptText(model))
+    }
   })
 }

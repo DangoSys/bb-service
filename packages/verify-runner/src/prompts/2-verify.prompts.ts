@@ -8,15 +8,8 @@
  * @module dsh-verify-runner/prompts/2-verify
  */
 
-/**
- * Build the verify prompt naming the post-back command that just ran.
- * @param command - the gh command whose result triggered this checklist.
- * @returns the prompt text.
- */
-export function verifyPromptText(command: string): string {
+export function verifyPromptText(): string {
   return `# verify-runner verify（回贴已发出，收尾前逐项核对）
-
-刚执行：\`${command}\`
 
 宣布完成前跑完这张清单，任何一项不过就先修正再收尾：
 

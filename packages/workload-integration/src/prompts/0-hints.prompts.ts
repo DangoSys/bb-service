@@ -59,8 +59,8 @@ shell 必须从仓库根起（判据是那里有 \`sourceme.sh\`），在别处�
 1. \`buckyball_model_info\` → 模型元信息与文件清单（id / url / \`pipeline_tag\` /
    \`library\` / sha / \`files\`）。shape / dtype 从 \`config.json\` 与 checkpoint 本身读。
 2. \`buckyball_existing_models_index\` → 选同类参考，搭目录并注册。
-3. 用官方 / 原始实现准备固定输入，定期望值（判据形态见成功经验提示）。
-4. 本地跑通（合法载体见成功经验提示）。默认 CPU；单次推理超过 10s（如一张图）改用本地 GPU。
+3. 用官方 / 原始实现准备固定输入，定期望值（判据形态见 \`workload-integration-guide\`）。
+4. 本地跑通（合法载体见 \`workload-integration-guide\`）。默认 CPU；单次推理超过 10s（如一张图）改用本地 GPU。
 5. 写 \`HANDOFF.md\`，跑 \`buckyball_workload_audit\`，必须 \`ACCEPT\`。
 6. 按交付前核对清单（verify 提示）开 PR。`
 }

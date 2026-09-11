@@ -16,11 +16,15 @@
  * context never holds simulation polling or log reads.
  *
  * Event-triggered prompts follow the upstream env-builder convention
- * (`ctx.on('tools/result')` + `inbox.prepend('next-step', …)`): hints after
- * `buckyball_bbdev_plan` succeeds, success-experience after a status poll
- * reports `state == "success"`, failure-experience after any bbdev tool error
- * or a failed/unknown terminal state, and the post-back verify checklist after
- * a `gh pr review|comment` call.
+ * (`ctx.on('tools/result')` + `inbox.prepend('next-step', …)`), one situation
+ * per prompt file under `src/prompts/`: hints after `buckyball_bbdev_plan`
+ * succeeds, run-succeeded after a status poll reports `state == "success"`,
+ * run-failed after a failed/unknown terminal state, input-rejected after a
+ * plan/submit rejection, probe-evidence-missing after a probe locator/reader
+ * error, the verify checklist after a `gh pr review|comment` success, and
+ * post-back-failed after its failure. Status/cancel/junit tool errors (a bad
+ * taskId, an unexpected fs failure) and running/budget-cancelled polls inject
+ * nothing — the error text or the next poll already carries the fact.
  *
  * Named exports preserve loader injection metadata; no default export.
  * @module dsh-verify-runner
@@ -43,8 +47,11 @@ import { defineBbdevProbeReadTool } from './tools/bbdev-probe-read.ts'
 import { defineBbdevStatusTool } from './tools/bbdev-status.ts'
 import { defineBbdevSubmitTool } from './tools/bbdev-submit.ts'
 import { hintsPromptText } from './prompts/0-hints.prompts.ts'
-import { succExpPromptText } from './prompts/1.0-succ-exp.prompts.ts'
-import { failExpPromptText } from './prompts/1.1-fail-exp.prompts.ts'
+import { runSucceededPromptText } from './prompts/1.0-run-succeeded.prompts.ts'
+import { runFailedPromptText } from './prompts/1.1-run-failed.prompts.ts'
+import { inputRejectedPromptText } from './prompts/1.2-input-rejected.prompts.ts'
+import { probeEvidenceMissingPromptText } from './prompts/1.3-probe-evidence-missing.prompts.ts'
+import { postBackFailedPromptText } from './prompts/1.4-post-back-failed.prompts.ts'
 import { verifyPromptText } from './prompts/2-verify.prompts.ts'
 import { playbookText } from './prompt.ts'
 
@@ -136,41 +143,51 @@ export function apply(ctx: Context, config: Config): void {
   ctx.on('tools/result', (exec: ToolExecution, result: ToolExecutionResult) => {
     if (!exec.agent) return
 
-    // [hints prompt] after [bbdev_plan success] — the command sequence exists,
-    // execution discipline and skill discovery apply from here on.
-    if (exec.name === 'buckyball_bbdev_plan' && !result.isError) {
-      prependPrompt(exec, hintsPromptText())
+    // [hints] after [bbdev_plan success] — the command sequence exists,
+    // execution discipline and skill discovery apply from here on;
+    // [input-rejected] after a [bbdev_plan rejection] (bad stage/phase/layer/
+    // stems/models/probes input).
+    if (exec.name === 'buckyball_bbdev_plan') {
+      prependPrompt(exec, result.isError ? inputRejectedPromptText() : hintsPromptText())
       return
     }
 
-    // [succ-exp prompt] after a [status poll reporting success];
-    // [fail-exp prompt] after a [status poll reporting failed/unknown].
+    // [input-rejected] after a [bbdev_submit rejection] — whitelist, args-free
+    // violation, unbackfilled placeholder, same-chip conflict, or a spawn-level
+    // environment failure all surface here.
+    if (exec.name === 'buckyball_bbdev_submit') {
+      if (result.isError) prependPrompt(exec, inputRejectedPromptText())
+      return
+    }
+
+    // [run-succeeded] after a [status poll reporting success];
+    // [run-failed] after a [status poll reporting failed/unknown].
     // `running` and probe-budget `cancelled` polls inject nothing: the former
-    // is normal polling, the latter is expected probe truncation.
-    if (exec.name === 'buckyball_bbdev_status' && !result.isError) {
+    // is normal polling, the latter is expected probe truncation. A status
+    // call error is a bad taskId — self-explanatory, no injection.
+    if (exec.name === 'buckyball_bbdev_status') {
       const state = statusStateOf(result)
-      if (state === 'success') prependPrompt(exec, succExpPromptText())
-      else if (state === 'failed' || state === 'unknown') {
-        prependPrompt(exec, failExpPromptText(`buckyball_bbdev_status: state "${state}"`))
-      }
+      if (state === 'success') prependPrompt(exec, runSucceededPromptText())
+      else if (state === 'failed' || state === 'unknown') prependPrompt(exec, runFailedPromptText())
       return
     }
 
-    // [fail-exp prompt] after [any bbdev tool error] — whitelist rejections,
-    // same-chip conflicts, unbackfilled placeholders, probe log-dir/read
-    // failures all surface as tool errors.
-    if (exec.name.startsWith('buckyball_bbdev_') && result.isError) {
-      prependPrompt(exec, failExpPromptText(`${exec.name} 抛错`))
+    // [probe-evidence-missing] after a [probe locator/reader error] — the
+    // round's artifact did not materialize; never a silent fallback.
+    if (
+      (exec.name === 'buckyball_bbdev_probe_logdir' || exec.name === 'buckyball_bbdev_probe_read') &&
+      result.isError
+    ) {
+      prependPrompt(exec, probeEvidenceMissingPromptText())
       return
     }
 
-    // [verify prompt] after a [gh post-back success];
-    // [fail-exp prompt] after a [gh post-back failure] — a failed post-back is
-    // a failed task, the verdict must still reach the PR.
+    // [verify] after a [gh post-back success]; [post-back-failed] after a
+    // [gh post-back failure] — a verdict that never lands is a failed task.
     if (exec.name === 'bash') {
       const { command } = exec.arguments as { command: string }
       if (!GH_POSTBACK.test(command)) return
-      prependPrompt(exec, result.isError ? failExpPromptText(`gh 回贴失败：${command}`) : verifyPromptText(command))
+      prependPrompt(exec, result.isError ? postBackFailedPromptText() : verifyPromptText())
     }
   })
 }

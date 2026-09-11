@@ -1,20 +1,21 @@
 /**
- * Success-experience prompt: what a done-right ModelTest e2e workload looks
- * like (proven recipes for the expectation criterion, the legal local-run
- * carriers, and the HANDOFF.md shape). Injected after
- * `buckyball_workload_audit` returns REQUIRES FIX.
- * @module dsh-workload-integration/prompts/succ-exp
+ * Audit-reject failure playbook: `buckyball_workload_audit` returned
+ * REQUIRES FIX. Carries the fix loop and the acceptance standard to fix
+ * against (the expectation criterion, the legal local-run carriers, and the
+ * HANDOFF.md shape).
+ * @module dsh-workload-integration/prompts/audit-reject
  */
 
 /**
- * Build the success-experience prompt for one workload.
+ * Build the audit-reject playbook for one workload.
  * @param model - the new model directory name under models/models.
  * @returns the prompt text.
  */
-export function succExpPromptText(model: string): string {
-  return `# Buckyball workload 成功经验（${model}）
+export function auditRejectPromptText(model: string): string {
+  return `# Buckyball workload audit 未通过（${model}）
 
-audit 给出 REQUIRES FIX 时对照本节逐项修复；「做对了」长这样：
+audit 给出 REQUIRES FIX：按列出的失败项逐项修复后重跑 \`buckyball_workload_audit\`；
+未 \`ACCEPT\` 不得声称完成、不得进入交付。修复对照「做对了」的形态：
 
 ## 主判据：硬编码离散期望值 + fail-hard
 

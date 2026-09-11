@@ -6,11 +6,14 @@
  * action), and the verdict-carriage / termination contract (the headless
  * session's only product is the final answer on stdout).
  *
- * Everything event-reachable moved to `src/prompts/`: execution guidance to
- * 0-hints (after `buckyball_bbdev_plan`), green-run interpretation to
- * 1.0-succ-exp (after a `state == "success"` status), failure attribution to
- * 1.1-fail-exp (after tool errors / failed states), and the post-back +
- * pre-completion checklist to 2-verify (after a `gh pr review|comment` call).
+ * Everything event-reachable moved to `src/prompts/`, one situation per file:
+ * execution guidance to 0-hints (after `buckyball_bbdev_plan`), green-run
+ * handling to 1.0-run-succeeded (after a `state == "success"` status), and the
+ * failure experiences split by situation — 1.1-run-failed (failed/unknown
+ * terminal state), 1.2-input-rejected (plan/submit rejection),
+ * 1.3-probe-evidence-missing (probe locator/reader error),
+ * 1.4-post-back-failed (gh post-back failure). The post-back checklist is
+ * 2-verify (after a successful `gh pr review|comment`).
  * @module dsh-verify-runner/prompt
  */
 
