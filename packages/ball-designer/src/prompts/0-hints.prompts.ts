@@ -30,9 +30,9 @@ export function hintsPromptText(repoPath: string): string {
    4. 非法输入表（全链同一套检查，fail-hard）；
    5. 输出布局（tile / dense-pack / zero-fill）与命名一致——col vs group 这类词不能二义；改名要同步 ISA 宏 / emu / compiler / ctest / 回归 TOML 一起改。
    契约项与实证（工具输出 / 现有工件）冲突时，先回签用户再动笔，不得自行取舍。选码规则（ballId / funct7 / inBW / outBW 的约束与保留区现查）在 skill \`ball-design-guide\` 阶段 0 与 \`bb-knowledge\`；盘点用 \`buckyball_ball_index\`（现有 ball 与注册现状）、选码用 \`buckyball_isa_occupancy\`（funct7 占用图——注意 \`freeRanges\` 只表示「未被认领」，选码前保留区另查）。
-3. **阶段地图**：契约 → ctest（gold = ctest 语义，软件 expected 是唯一真值）→ bemu golden model → RTL → 注册与集成（含最小 compiler 集与 MLIRTest）→ \`buckyball_ball_audit\` 静态验收 → \`gh pr create\` 交付。每个阶段都有闸门；闸门未达成不得进入下一阶段。**本流程的阶段顺序与上游 ball-align 的 Phase 编号不是一一对应**（上游把 compiler 放 Phase 2、把 MLIRTest 交付清单放 Phase 5；本流程把两者都收进**注册与集成**阶段），理由是执行模型不同：本插件会话**没有任何执行工具**，compiler 接线与 MLIRTest 的成败只能在注册之后由 CI 那侧回答——注册表行没落地时，方言 TD 该不该被 core 编译、stem 该登记进哪张清单都无从判定。上游 Phase 4「先 bemu 后 RTL」的验证次序不因阶段重编号而改变。
+3. **阶段地图**：契约 → ctest（gold = ctest 语义，软件 expected 是唯一真值）→ bemu golden model → RTL → 注册与集成（含最小 compiler 集与 MLIRTest）→ \`buckyball_ball_audit\` 静态验收 → \`gh pr create\` 交付。每个阶段都有闸门；闸门未达成不得进入下一阶段。compiler 接线与 MLIRTest 收在注册与集成阶段：本会话没有任何执行工具，它们的成败只能在注册之后由 CI 那侧回答。
 
-ball-align 硬规则照抄：删死字段或立即赋予唯一含义，不留「以后再说」；寻址跟随 mvin/mvout / bank row width、不自造 stride（常见 bug：把 16B 行当 64B）；容量（max* / bank 深度）用当前 config 的可测边界，small tests 绿之前不提限。
+硬规则：删死字段或立即赋予唯一含义，不留「以后再说」；寻址跟随 mvin/mvout / bank row width、不自造 stride（常见 bug：把 16B 行当 64B）；容量（max* / bank 深度）用当前 config 的可测边界，small tests 绿之前不提限。
 
 ball 的注册路径以 core 的聚合配置 \`${coresRoot}/<core>/configs/default.toml\` 的 \`balldomain=\` 指向的那份注册表现读为准（发现漂移即报告，不囤反例）。ball 目录在 \`${ballsRoot}/<ball>/\`。`
 }

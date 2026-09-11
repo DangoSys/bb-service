@@ -7,14 +7,15 @@
  * caller; this plugin supplies the playbook discipline and the live-repo path.
  *
  * Event-triggered prompts follow the upstream env-builder convention
- * (`ctx.on('tools/result')` + `inbox.prepend('next-step', …)`). The observable
- * events of a review are the `skill` loads and the read-only live-repo lookups
- * (the review request itself arrives as plain prompt text, and the VERDICT
- * leaves as the final answer — neither is a tool event, which is why the
- * input/output contract stays in the static core): hints after a
- * `review-<stage>` skill loads, success-experience after a green
- * `git show`/`git ls-tree` cross-check, failure-experience after a failed
- * skill load or lookup.
+ * (`ctx.on('tools/result')` + `inbox.prepend('next-step', …)`), one situation
+ * per prompt file under `src/prompts/`. The observable events of a review are
+ * the `skill` loads and the read-only live-repo lookups (the review request
+ * itself arrives as plain prompt text, and the VERDICT leaves as the final
+ * answer — neither is a tool event, which is why the input/output contract
+ * stays in the static core): hints after a `review-<stage>` skill loads,
+ * lookup-failed after a read-only lookup errors (a grep/find no-match
+ * included), and skill-load-failed after a review skill fails to load. A green
+ * lookup injects nothing — the fact it produced is already in the tool result.
  *
  * Named exports preserve loader injection metadata; no default export.
  * @module dsh-pr-reviewer
@@ -28,8 +29,8 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import z from '@deepseek-ai/schemastery'
 import { hintsPromptText } from './prompts/0-hints.prompts.ts'
-import { succExpPromptText } from './prompts/1.0-succ-exp.prompts.ts'
-import { failExpPromptText } from './prompts/1.1-fail-exp.prompts.ts'
+import { lookupFailedPromptText } from './prompts/1.1-lookup-failed.prompts.ts'
+import { skillLoadFailedPromptText } from './prompts/1.2-skill-load-failed.prompts.ts'
 import { playbookText } from './prompt.ts'
 
 export const name = 'pr-reviewer'
@@ -53,13 +54,10 @@ const REVIEW_SKILL = /^review-(workload|chip|ball|verify)$/
 
 /**
  * Read-only live-repo cross-check commands the playbook allows. `grep`/`find`
- * exit 1 on no match, which surfaces as an error result — handled as the fact
- * "not present" by the fail-exp prompt, not as a failure.
+ * exit 1 on no match, which surfaces as an error result — the lookup-failed
+ * prompt handles it as the fact "not present", not as a failure.
  */
 const LIVE_REPO_LOOKUP = /^\s*(git\s+(show|ls-tree|log|diff)\b|grep\b|sed\b|find\b|cat\b)/
-
-/** Narrower subset whose success means an out-of-diff fact was produced. */
-const FACT_LOOKUP = /^\s*git\s+(show|ls-tree)\b/
 
 /** Prepend one plugin-sourced next-step message to the executing agent's inbox. */
 function prependPrompt(exec: ToolExecution, text: string): void {
@@ -87,30 +85,22 @@ export function apply(ctx: Context, config: Config): void {
   ctx.on('tools/result', (exec: ToolExecution, result: ToolExecutionResult) => {
     if (!exec.agent) return
 
-    // [hints prompt] after a [review-<stage> skill load success] — the checks
-    // are in context, execution discipline applies from here;
-    // [fail-exp prompt] after a [skill load failure].
+    // [hints] after a [review-<stage> skill load success] — the checks are in
+    // context, execution discipline applies from here;
+    // [skill-load-failed] after a [review skill load failure].
     if (exec.name === 'skill') {
       const { name: skillName } = exec.arguments as { name: string }
       if (!REVIEW_SKILL.test(skillName)) return
-      prependPrompt(
-        exec,
-        result.isError ? failExpPromptText(`skill(${skillName}) 加载失败`) : hintsPromptText(skillName),
-      )
+      prependPrompt(exec, result.isError ? skillLoadFailedPromptText() : hintsPromptText())
       return
     }
 
-    // [succ-exp prompt] after a [git show / git ls-tree success] — an
-    // out-of-diff fact was produced, record it verbatim for the report;
-    // [fail-exp prompt] after a [read-only lookup failure] — a grep/find
-    // no-match included: it is the fact "not present", never a guess license.
-    if (exec.name === 'bash') {
+    // [lookup-failed] after a [read-only lookup error] — a grep/find no-match
+    // included: it is the fact "not present", never a guess license. A green
+    // lookup injects nothing (the fact is already in the tool result).
+    if (exec.name === 'bash' && result.isError) {
       const { command } = exec.arguments as { command: string }
-      if (result.isError) {
-        if (LIVE_REPO_LOOKUP.test(command)) prependPrompt(exec, failExpPromptText(`只读核对失败：${command}`))
-        return
-      }
-      if (FACT_LOOKUP.test(command)) prependPrompt(exec, succExpPromptText())
+      if (LIVE_REPO_LOOKUP.test(command)) prependPrompt(exec, lookupFailedPromptText())
     }
   })
 }

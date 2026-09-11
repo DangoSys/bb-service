@@ -6,11 +6,13 @@
  * (existing chips and their topologies), `buckyball_core_ball_index` (core
  * manifests and per-balldomain ball registries), and `buckyball_chip_audit`
  * (read-only acceptance check for a new chip tree). Staged guidance is
- * event-triggered from `tools/result` (see src/prompts/): hints after the
- * index tools succeed, the delivery recipe after an audit ACCEPT, the failure
- * playbook after an audit REQUIRES FIX or a failed delivery/build command,
- * and the verification checklist around `git push` / `gh pr` delivery
- * commands. This is the slim variant of the plugin: it carries NO execution
+ * event-triggered from `tools/result` (see src/prompts/): stage-0 hints after
+ * `buckyball_chip_index` succeeds, stage 1–4 hints after
+ * `buckyball_core_ball_index` succeeds, the delivery recipe after an audit
+ * ACCEPT, one failure playbook per named situation (audit rejection, failed
+ * delivery command, drifted build command, verify-round FAIL report read
+ * back via `gh`), and the verification checklist on a successful delivery
+ * command. This is the slim variant of the plugin: it carries NO execution
  * tools — builds and simulations happen in the CI-triggered verify-runner
  * session, and this plugin's delivery endpoint is `gh pr create`.
  *
@@ -26,9 +28,13 @@ import type {} from '@deepseek-ai/dsh-system-prompt'
 import type { ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import z from '@deepseek-ai/schemastery'
 import { corePromptText } from './prompt.ts'
-import { hintsPromptText } from './prompts/0-hints.prompts.js'
-import { succExpPromptText } from './prompts/1.0-succ-exp.prompts.js'
-import { failExpPromptText } from './prompts/1.1-fail-exp.prompts.js'
+import { fitHintsPromptText } from './prompts/0.1-fit-hints.prompts.js'
+import { designHintsPromptText } from './prompts/0.2-design-hints.prompts.js'
+import { auditAcceptPromptText } from './prompts/1.0-audit-accept.prompts.js'
+import { auditRejectPromptText } from './prompts/1.1-audit-reject.prompts.js'
+import { deliveryFailPromptText } from './prompts/1.2-delivery-fail.prompts.js'
+import { buildDriftPromptText } from './prompts/1.3-build-drift.prompts.js'
+import { verifyFailPromptText } from './prompts/1.4-verify-fail.prompts.js'
 import { verifyPromptText } from './prompts/2-verify.prompts.js'
 import { tryResolveRepoPath } from './repo-path.ts'
 import { defineChipAuditTool } from './tools/chip-audit.ts'
@@ -51,10 +57,14 @@ export const Config: z<Config> = z.object({
   repoPath: z.string().description('buckyball checkout path override for headless/CI profiles'),
 })
 
-/** Delivery commands whose result gates the round (verify on success, failure playbook on error). */
+/** Delivery commands whose result gates the round (verify checklist on success, delivery-fail playbook on error). */
 const DELIVERY_COMMAND = /\bgh\s+pr\s+(?:create|edit|ready)\b|\bgit\s+push\b/
 /** Build/simulation commands this plugin never runs itself — a failure means the workflow drifted. */
 const BUILD_COMMAND = /\b(?:pnpm|npm|make|cmake|ninja|ctest|bebop-bemu)\b/
+/** Commands that read a verification verdict back from the PR. */
+const VERDICT_READBACK = /\bgh\s+(?:pr\s+view|api)\b/
+/** The verify-runner's FAIL marker, matched against the read-back command output. */
+const VERDICT_FAIL = /VERDICT:\s*FAIL/
 
 /**
  * Read the audit verdict out of the tool's canonical value (a JSON string,
@@ -103,36 +113,41 @@ export function apply(ctx: Context, config: Config): void {
       )
     }
 
-    // [verify prompt] on a delivery command's success; [fail-exp prompt] on
-    // its failure, and on any failed build-ish command (this plugin runs no
-    // builds — a failing one means the workflow drifted off-script).
+    // bash gates three situations: a delivery command injects the verify
+    // checklist on success and the delivery-fail playbook on error; a failed
+    // build-ish command (this plugin runs no builds — a failing one means
+    // the workflow drifted off-script) injects the build-drift playbook; a
+    // `gh` read-back whose output carries `VERDICT: FAIL` injects the
+    // verify-fail playbook.
     if (exec.name === 'bash') {
       const { command } = exec.arguments as { command: string }
       const repoPath = tryResolveRepoPath(ctx, config) ?? '$BB'
       if (DELIVERY_COMMAND.test(command)) {
-        prepend(result.isError ? failExpPromptText(repoPath, command) : verifyPromptText(repoPath, command))
-      } else if (result.isError && BUILD_COMMAND.test(command)) {
-        prepend(failExpPromptText(repoPath, command))
+        prepend(result.isError ? deliveryFailPromptText(command) : verifyPromptText(repoPath, command))
+      } else if (result.isError) {
+        if (BUILD_COMMAND.test(command)) prepend(buildDriftPromptText(command))
+      } else if (VERDICT_READBACK.test(command) && VERDICT_FAIL.test(JSON.stringify(result.value))) {
+        prepend(verifyFailPromptText(repoPath))
       }
       return
     }
 
-    // [hints prompt] after a grounding index tool succeeds.
+    // Stage-0 hints after `buckyball_chip_index` succeeds; stage 1–4 hints
+    // after `buckyball_core_ball_index` succeeds. Errored index calls carry
+    // their own tool feedback.
     if (exec.name === 'buckyball_chip_index' || exec.name === 'buckyball_core_ball_index') {
-      if (!result.isError) prepend(hintsPromptText(exec.name, tryResolveRepoPath(ctx, config) ?? '$BB'))
+      if (result.isError) return
+      const repoPath = tryResolveRepoPath(ctx, config) ?? '$BB'
+      prepend(exec.name === 'buckyball_chip_index' ? fitHintsPromptText(repoPath) : designHintsPromptText(repoPath))
       return
     }
 
-    // [succ-exp prompt] after an audit ACCEPT; [fail-exp prompt] after a
+    // [audit-accept prompt] after an audit ACCEPT; [audit-reject prompt] after a
     // REQUIRES FIX or an errored audit.
     if (exec.name !== 'buckyball_chip_audit') return
     const { chip } = exec.arguments as { chip: string }
     const verdict = auditVerdict(result)
     const repoPath = tryResolveRepoPath(ctx, config) ?? '$BB'
-    prepend(
-      verdict === 'ACCEPT'
-        ? succExpPromptText(repoPath, chip)
-        : failExpPromptText(repoPath, `buckyball_chip_audit(${chip})`),
-    )
+    prepend(verdict === 'ACCEPT' ? auditAcceptPromptText(repoPath, chip) : auditRejectPromptText(repoPath, chip))
   })
 }

@@ -1,62 +1,21 @@
 /**
- * Event-triggered hints for the chip-designer workflow (success path).
+ * Stage 1–4 hints for the chip-designer workflow: topology, partitioning,
+ * skeleton, and ball-designer dispatch.
  *
- * Injected after the grounding tools succeed: `buckyball_chip_index` backs the
- * stage-0 fit argument, `buckyball_core_ball_index` backs stage-1 topology
- * and everything up to the audit gate. Repository facts are never baked in —
- * they come from the skills discovered per the block below.
- * @module dsh-chip-designer/prompts/hints
+ * Injected after `buckyball_core_ball_index` succeeds: the core manifests and
+ * ball registries it returns back stage-1 topology, and the phases after it
+ * run on plain file edits, so their guidance rides this same trigger.
+ * @module dsh-chip-designer/prompts/design-hints
  */
 
-/** Skill-discovery block, shared by every hints variant. */
-function skillDiscoveryText(repoPath: string): string {
-  return `## 知识按需加载（先做 skill 发现）
-
-本提示只写纪律，不抄仓库事实。动手前先发现 skill：
-
-1. 列出 \`${repoPath}/.agents/skills\` 目录——skill 是 \`<name>/SKILL.md\` 目录或
-   \`<name>.md\` 文件。
-2. 读每个 skill frontmatter 的 \`description\` / \`whenToUse\`；覆盖本步工作的就调
-   \`skill({ name: "<精确名>" })\` 并遵循它。
-3. 与本流程直接相关的 skill：\`chip-design-guide\`（骨架 8+1 清单、contract.toml /
-   manifest 模板、D1–D5 容量证据链方法、MLIRTest 接线与 stem 推导、绑定写集与 bind
-   轮命令序列、检查清单）、\`bb-knowledge\`（buckyball 仓库事实：现行 schema、
-   balldomain 注册表、batch 清单、funct7 保留值、\`[bank]\` 现状——按其检索配方对活树
-   现查）、\`review-chip\`（audit 逐项判定语义）。
-
-引用仓库事实只引稳定锚点（目录 / 文件名 / 符号名），不写 file:line、不写 commit
-pin、不抄「截至某日有 N 个」式快照——需要数值就现查。工具参数与返回字段以工具注册
-时的 description 为准。`
-}
-
-/** Hints after `buckyball_chip_index` succeeds: the stage-0 fit argument. */
-function chipIndexHintsText(repoPath: string): string {
-  return `# chip-designer hints（阶段 0 · 适配性论证）
-
-${skillDiscoveryText(repoPath)}
-
-闸门：有数据支撑的「为何要新 chip」。
-
-1. 用刚才 \`buckyball_chip_index\` 的结果**逐个**说明现有 chip 为何不满足本次
-   workload 需求：每个被排除的现有 chip 都附计算域差异证据（如 DSP / 序列长 /
-   自回归）。\`chips/\` 与 \`cores/\` 下同名不同物，引用时带层级前缀
-   （\`chips/goban\` vs \`cores/<core>\`）。
-2. 单核充分性按三条证据链论证：probe 轮性能 / D1–D5 容量 / PPA。方法与公式见
-   skill \`chip-design-guide\`；\`[bank]\` 数值、tile 事实按 skill 里的配方现查，
-   不照抄现值。性能优化类 PR 必须经 probe 轮取证（私有约定，细则见 skill）：push
-   后由 CI 跑 probe 并把 analysis 摘要回贴到 PR，PR 描述引用该回贴作为性能证据；
-   优化前后两轮 probe 的周期数对比是「优化生效」的唯一验收依据——没有回贴摘要就
-   不写性能结论、不臆造数据。
-3. 默认做**单核** chip；容量不足或工具结果与预期矛盾时，按失败手册处理（判死纪律
-   与 \`[bank]\` 禁区会在你撞上失败时注入）。`
-}
+import { skillDiscoveryText } from './skill-discovery.js'
 
 /**
- * Hints after `buckyball_core_ball_index` succeeds: stage-1 topology plus the
- * path through partitioning, skeleton, and ball-designer dispatch (these
- * phases run on plain file edits, so their guidance rides this trigger).
+ * Build the stage 1–4 hints text.
+ * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
+ * @returns the hints text for the design stages.
  */
-function coreBallIndexHintsText(repoPath: string): string {
+export function designHintsPromptText(repoPath: string): string {
   const chipsRoot = `${repoPath}/examples/chips`
   const coresRoot = `${repoPath}/examples/cores`
   return `# chip-designer hints（阶段 1–4：拓扑 → 切分 → 骨架 → 派发）
@@ -121,14 +80,4 @@ non-goals。契约一旦锁定不得再由下游自行变更；契约必须逐�
 你不写实现；ball designer 交付后你只做验收。所引 core 的
 \`configs/balldomains/*.toml\` 注册行归 ball 侧写集，由 ball designer 在注册阶段落行
 （ball 侧 audit 的 \`core-registry\` 项把关），不由你代写。`
-}
-
-/**
- * Build the success-path hints injected after a grounding tool returns.
- * @param toolName - the tool whose success triggered the injection.
- * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
- * @returns the hints text for that stage of the workflow.
- */
-export function hintsPromptText(toolName: string, repoPath: string): string {
-  return toolName === 'buckyball_core_ball_index' ? coreBallIndexHintsText(repoPath) : chipIndexHintsText(repoPath)
 }

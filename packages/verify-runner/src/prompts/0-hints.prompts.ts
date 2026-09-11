@@ -42,8 +42,8 @@ export function hintsPromptText(): string {
   \`bebop-bemu --sim … --pk --itrace --mtrace\` 与 \`bebop-bemu --analysis '--chip <c> --log-dir
   <PROBE-LOG-DIR:<stem>> --itrace --mtrace'\`。第二步的占位符：第 1 步 status 到终态（success 或
   budget 到点的 cancelled）后，用 \`buckyball_bbdev_probe_logdir({chip, stem, simStartedAt})\` 取回
-  本轮唯一绝对路径，只替换该占位符后 submit——不得手工 glob、不得整条重写 analysis 命令。占位符
-  未回填就提交、或该工具零候选／多候选歧义而抛错 → 该 stem FAIL，归因「probe log-dir 未找到」，不得猜。
+  本轮唯一绝对路径，只替换该占位符后 submit——不得手工 glob、不得整条重写 analysis 命令（占位符
+  未回填会被 submit 拒绝，probe_logdir 零候选／多候选会抛错，届时按对应失败处置 prompt 办）。
 - 触达 bbdev 只有三件套：\`buckyball_bbdev_submit\`（提交即返回 taskId/logPath/pid）、
   \`buckyball_bbdev_status\`（state/exitCode/日志尾部）、\`buckyball_bbdev_cancel\`（进程组
   SIGTERM，约 5s 后升级 SIGKILL）。
@@ -97,6 +97,5 @@ verifier；「改哪里」的优化决策归 coding 插件。迭代闭环是跨 
 4. 回贴证据段：已跑周期数、funct 周期占比 Top-5、mtrace 占用率，加**一行机器可读取证行**（下一轮的
    \`[perf-gate]\` 靠它检索对照数；四种合法形态、零事件哨兵字面量、一轮一仪器、行首装饰容忍边界
    见 ci-verification-guide——拼写主体不得改，写成 \`周期数=\` / \`probe_evidence:\` 一律按「本轮
-   证据未交付」处理；只有散文没有取证行 = 证据未交付）。数字一律照 \`buckyball_bbdev_probe_read\`
-   返回的 \`analysisText\` 原文录（缺失时写「analysis.txt 不存在」并按失败语义处理，不得凭记忆补数）。`
+   证据未交付」处理；只有散文没有取证行 = 证据未交付）。`
 }

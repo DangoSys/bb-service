@@ -4,10 +4,11 @@
  * VERDICT final answer) are both plain prompt text — neither is reachable
  * through a `tools/result` event, so the role, input contract, stage→skill
  * mapping, scope, discipline, and the output contract must stay static. The
- * event-reachable guidance moved to `src/prompts/`: execution hints after a
- * review skill loads (0-hints), fact-recording after a green live-repo check
- * (1.0-succ-exp), and failure handling after a failed load/lookup
- * (1.1-fail-exp). The output contract (2-verify) is composed inline below.
+ * event-reachable guidance moved to `src/prompts/`, one situation per file:
+ * execution hints after a review skill loads (0-hints), a failed read-only
+ * lookup (1.1-lookup-failed), a failed review-skill load
+ * (1.2-skill-load-failed). The output contract (2-verify) is composed inline
+ * below.
  * @module dsh-pr-reviewer/prompt
  */
 
