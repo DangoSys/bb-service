@@ -33,7 +33,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { isDirectory, isFile, isSafeSegmentName, listDirectory, readTextFile, resolveInsideRepo } from './fs-util.ts'
 import { parseToml, tomlArray, tomlNumber, tomlString, tomlTable } from './toml-mini.ts'
-import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
+import { resolveRepoPath } from '../repo-path.ts'
 
 /** One ballISA row as needed by the ball index tools (mnemonic/funct7). */
 interface RegistryIsaRow {
@@ -312,7 +312,7 @@ async function summarizeBall(repo: string, registries: BalldomainRegistry[], bal
 }
 
 /** Build the `buckyball_ball_index` tool definition. */
-export function defineBallIndexTool(ctx: Context, config: RepoPathConfig) {
+export function defineBallIndexTool(ctx: Context) {
   return defineTool({
     name: 'buckyball_ball_index',
     description:
@@ -330,8 +330,8 @@ export function defineBallIndexTool(ctx: Context, config: RepoPathConfig) {
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(_args, exec) {
-      const repo = resolve(resolveRepoPath(ctx, config))
-      const pathNote = ` — the resolved buckyball checkout is "${repo}" (config.repoPath override or the env-builder selection)`
+      const repo = resolve(resolveRepoPath(ctx, exec.agent!.id))
+      const pathNote = ` — the calling session's buckyball checkout is "${repo}"`
       const ballsDir = join(repo, 'examples/balls')
       if (!(await isDirectory(ballsDir))) {
         throw new Error(`buckyball_ball_index: ${ballsDir} does not exist` + pathNote)

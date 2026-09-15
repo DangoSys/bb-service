@@ -25,31 +25,25 @@ pnpm run build
 # ===------------------------------------------------------===#
 # Step 3. Build local packages
 # ===------------------------------------------------------===#
-for pkg in "$ROOT"/packages/*/; do
-  if [ -f "$pkg/package.json" ]; then
-    (cd "$pkg" && pnpm install --frozen-lockfile && pnpm build)
-  fi
+packages=(env-builder collaboration agent-observer ball-designer chip-designer env-sidebar pr-reviewer self-update singularity verify-runner workload-integration)
+for pkg in "${packages[@]}"; do
+  (cd "$ROOT/packages/$pkg" && pnpm install --frozen-lockfile && pnpm build)
 done
 
 # ===------------------------------------------------------===#
 # Step 4. Install local plugins into profile
 # ===------------------------------------------------------===#
-pnpm dsh plugin --profile web add "$ROOT"/packages/*/
-pnpm dsh plugin --profile web add "$ROOT/packages/collaboration/bundle"
-pnpm dsh plugin --profile web add "$ROOT/packages/singularity/bundle"
+web_packages=(env-builder collaboration agent-observer ball-designer chip-designer env-sidebar pr-reviewer self-update singularity workload-integration)
+plugins=()
+for pkg in "${web_packages[@]}"; do
+  case "$pkg" in
+    collaboration|singularity) plugins+=("$ROOT/packages/$pkg/bundle") ;;
+    *) plugins+=("$ROOT/packages/$pkg") ;;
+  esac
+done
+pnpm dsh plugin --profile web add "${plugins[@]}"
 
 # ===------------------------------------------------------===#
-# Step 5. Install third-party plugins from npm
-# ===------------------------------------------------------===#
-# Disabled: dsh-better-sidebar removed from the profile.
-# PROFILE="$ROOT/.dsh/profiles/web"
-# set +e
-# pnpm dsh plugin --profile web add dsh-better-sidebar@latest
-# set -e
-# (cd "$PROFILE" && pnpm approve-builds --all)
-# pnpm dsh plugin --profile web add dsh-better-sidebar@latest
-
-# ===------------------------------------------------------===#
-# Step 6. Apply profile patch after all plugin adds
+# Step 5. Apply profile patch after all plugin adds
 # ===------------------------------------------------------===#
 cp "$ROOT/config.yml" "$DSH_HOME/profiles/web/cordis.patch.yml"

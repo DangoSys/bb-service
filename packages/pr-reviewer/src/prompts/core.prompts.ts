@@ -9,24 +9,18 @@
  * lookup (1.1-lookup-failed), a failed review-skill load
  * (1.2-skill-load-failed). The output contract (2-verify) is composed inline
  * below.
- * @module dsh-pr-reviewer/prompt
+ * @module dsh-pr-reviewer/prompts/core
  */
 
-import { verifyPromptText } from './prompts/2-verify.prompts.ts'
+import { verifyPromptText } from './2-verify.prompts.ts'
 
 /**
  * Build the static core of the review playbook.
- * @param repoPath - absolute path of the local buckyball checkout ($BB below);
- *   undefined defines `$BB` as the env-builder current selection's checkout.
  * @returns the prompt section text.
  */
-export function playbookText(repoPath?: string): string {
-  // The path source must be stated whenever the concrete path is unknown.
+export function playbookText(): string {
   const bbDefinition =
-    repoPath === undefined
-      ? '`$BB` = 本会话 buckyball 检出根：由 env-builder 的当前选择决定（先 `env_select` 选环境、' +
-        '`env_select_repo` 选 buckyball 仓库，`env_ensure_component` 返回检出路径）'
-      : `\`$BB\` = ${repoPath}`
+    '`$BB` = 本会话绑定的 env-builder 环境中唯一 buckyball 组件的检出根（' + '`env_ensure_component` 返回检出路径）'
   return `# Buckyball PR 提交前审查
 
 你是 PR 提交前的纯内容审查者。读调用方给的输入，逐条跑检查，只报实质问题，不改任何代码。

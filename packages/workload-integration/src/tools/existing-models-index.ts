@@ -9,10 +9,10 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
+import { resolveRepoPath } from '../repo-path.ts'
 
 /** Build the `buckyball_existing_models_index` tool definition. */
-export function defineExistingModelsIndexTool(ctx: Context, config: RepoPathConfig) {
+export function defineExistingModelsIndexTool(ctx: Context) {
   return defineTool({
     name: 'buckyball_existing_models_index',
     description:
@@ -24,7 +24,7 @@ export function defineExistingModelsIndexTool(ctx: Context, config: RepoPathConf
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(_args, exec) {
-      const repoPath = resolveRepoPath(ctx, config)
+      const repoPath = resolveRepoPath(ctx, exec.agent!.id)
       // A wrong repoPath surfaces here as ENOENT naming the expected tree.
       const modelsDir = join(repoPath, 'bb-tests/workloads/src/ModelTest/e2e/models/models')
       const models = (await readdir(modelsDir, { withFileTypes: true }))

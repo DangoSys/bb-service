@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, w
 import { join } from 'node:path'
 import { nextProjectId } from './ids.ts'
 import { parseRepoRef } from './parse.ts'
-import { parseComponentStatus, type EnvManifest, type EnvRecord } from './types.ts'
-import { cloneRepo, remoteOriginUrl, resetRepo } from './git.ts'
+import { parseComponentStatus, type EnvComponent, type EnvManifest, type EnvRecord } from './types.ts'
+import { remoteOriginUrl, resetRepo } from './git.ts'
 
 export class EnvStore {
   constructor(readonly root: string) {}
@@ -95,6 +95,7 @@ export class EnvStore {
     const idx = manifest.environments.findIndex(e => e.id === id)
     if (idx < 0) throw new Error(`env-builder: unknown environment ${id}`)
     const env = manifest.environments[idx]
+    if (env.sessionIds.length) throw new Error(`env-builder: cannot delete environment ${id} with bound sessions`)
     rmSync(env.path, { recursive: true, force: true })
     manifest.environments.splice(idx, 1)
     if (manifest.selectedId === id) {
@@ -122,12 +123,13 @@ export class EnvStore {
     return env
   }
 
-  selectRepo(ref: string): string {
-    const env = this.selected()
-    if (!env) throw new Error('env-builder: no environment selected')
+  selectRepo(envId: string, ref: string): string {
+    const manifest = this.load()
+    const env = manifest.environments.find(e => e.id === envId)
+    if (!env) throw new Error(`env-builder: unknown environment ${envId}`)
     const comp = env.components.find(c => `${c.owner}/${c.repo}` === ref)
     if (!comp) throw new Error(`env-builder: environment ${env.id} has no component ${ref}`)
-    const manifest = this.load()
+    manifest.selectedId = envId
     manifest.selectedRepoRef = ref
     this.save(manifest)
     return ref
@@ -143,22 +145,19 @@ export class EnvStore {
     return manifest.selectedRepoRef
   }
 
-  componentPath(name: string): string {
-    const env = this.selected()
-    if (!env) throw new Error('env-builder: no environment selected')
-    const comp = env.components.find(c => c.repo === name)
-    if (!comp) throw new Error(`env-builder: environment ${env.id} has no component ${name}`)
-    return join(env.path, comp.dir)
-  }
-
-  ensureComponent(name: string): string {
-    const repo = this.selectedRepo()
-    if (repo === undefined) throw new Error('env-builder: no repository selected')
-    if (repo.split('/')[1] !== name) throw new Error(`env-builder: selected repository is ${repo}, not */${name}`)
-    const env = this.selected()
-    if (!env) throw new Error('env-builder: no environment selected')
-    const comp = env.components.find(c => c.repo === name)
-    if (!comp) throw new Error(`env-builder: environment ${env.id} has no component ${name}`)
+  ensureComponent(name: string, sessionId: string): string {
+    const environments = this.load().environments.filter(env => env.sessionIds.includes(sessionId))
+    if (environments.length !== 1) {
+      throw new Error(`env-builder: session ${sessionId} must belong to one environment, found ${environments.length}`)
+    }
+    const env = environments[0]
+    const components = env.components.filter(c => c.repo === name)
+    if (components.length !== 1) {
+      throw new Error(
+        `env-builder: environment ${env.id} must have one component named ${name}, found ${components.length}`,
+      )
+    }
+    const comp = components[0]
     const dir = join(env.path, comp.dir)
     if (!existsSync(join(dir, '.git'))) throw new Error(`env-builder: component not cloned: ${name}`)
     const origin = remoteOriginUrl(dir)
@@ -173,7 +172,8 @@ export class EnvStore {
     const manifest = this.load()
     const env = manifest.environments.find(e => e.id === envId)
     if (!env) throw new Error(`env-builder: unknown environment ${envId}`)
-    if (env.components.some(c => c.dir === parsed.dir)) {
+    const planned = env.components.find(c => c.dir === parsed.dir)
+    if (planned && planned.status !== 'installing') {
       throw new Error(`env-builder: duplicate component dir ${parsed.dir} in ${envId}`)
     }
     const dir = join(env.path, parsed.dir)
@@ -182,7 +182,8 @@ export class EnvStore {
     if (origin.replace(/\.git$/, '') !== parsed.url.replace(/\.git$/, '')) {
       throw new Error(`env-builder: component ${parsed.dir} origin ${origin} != ${parsed.url}`)
     }
-    env.components.push({ ...parsed, status: 'ready' })
+    if (planned) planned.status = 'ready'
+    else env.components.push({ ...parsed, status: 'ready' })
     this.save(manifest)
     return dir
   }
@@ -200,37 +201,6 @@ export class EnvStore {
     if (existsSync(dir)) throw new Error(`env-builder: path already exists ${dir}`)
     env.components.push({ ...parsed, status: 'installing' })
     this.save(manifest)
-  }
-
-  async addComponent(envId: string, ref: string): Promise<string> {
-    const parsed = parseRepoRef(ref)
-    const manifest = this.load()
-    const env = manifest.environments.find(e => e.id === envId)
-    if (!env) throw new Error(`env-builder: unknown environment ${envId}`)
-    if (env.components.some(c => c.dir === parsed.dir)) {
-      throw new Error(`env-builder: duplicate component dir ${parsed.dir} in ${envId}`)
-    }
-    const dir = join(env.path, parsed.dir)
-    env.components.push({ ...parsed, status: 'installing' })
-    this.save(manifest)
-    try {
-      await cloneRepo(parsed.url, dir)
-    } catch (err) {
-      const failed = this.load()
-      const fe = failed.environments.find(e => e.id === envId)
-      if (!fe) throw err
-      fe.components = fe.components.filter(c => c.dir !== parsed.dir)
-      this.save(failed)
-      throw err
-    }
-    const done = this.load()
-    const de = done.environments.find(e => e.id === envId)
-    if (!de) throw new Error(`env-builder: unknown environment ${envId}`)
-    const comp = de.components.find(c => c.dir === parsed.dir)
-    if (!comp) throw new Error(`env-builder: component missing after clone ${parsed.dir}`)
-    comp.status = 'ready'
-    this.save(done)
-    return dir
   }
 
   removeComponent(envId: string, ref: string): void {
@@ -251,7 +221,7 @@ export class EnvStore {
     }
     env.components.splice(idx, 1)
     rmSync(join(env.path, comp.dir), { recursive: true, force: true })
-    if (manifest.selectedRepoRef === ref) delete manifest.selectedRepoRef
+    if (manifest.selectedId === envId && manifest.selectedRepoRef === ref) delete manifest.selectedRepoRef
     this.save(manifest)
   }
 
@@ -272,6 +242,9 @@ export class EnvStore {
     const manifest = this.load()
     const env = manifest.environments.find(e => e.id === envId)
     if (!env) throw new Error(`env-builder: unknown environment ${envId}`)
+    if (manifest.environments.some(e => e.id !== envId && e.sessionIds.includes(sessionId))) {
+      throw new Error(`env-builder: session ${sessionId} already belongs to another environment`)
+    }
     const comp = env.components.find(c => `${c.owner}/${c.repo}` === ref)
     if (!comp) throw new Error(`env-builder: environment ${envId} has no component ${ref}`)
     if (comp.sessionId) {
@@ -295,8 +268,9 @@ export class EnvStore {
     const manifest = this.load()
     const env = manifest.environments.find(e => e.id === envId)
     if (!env) throw new Error(`env-builder: unknown environment ${envId}`)
-    if (env.sessionIds.includes(sessionId)) {
-      throw new Error(`env-builder: environment ${envId} already has session ${sessionId}`)
+    const owner = manifest.environments.find(e => e.sessionIds.includes(sessionId))
+    if (owner) {
+      throw new Error(`env-builder: environment ${owner.id} already has session ${sessionId}`)
     }
     env.sessionIds.push(sessionId)
     this.save(manifest)
@@ -332,6 +306,7 @@ export class EnvStore {
       throw new Error(`env-builder: environment id conflict ${newId}`)
     }
     const env = manifest.environments[idx]
+    if (env.sessionIds.length) throw new Error(`env-builder: cannot rename environment ${id} with bound sessions`)
     const newPath = join(this.root, newId)
     if (existsSync(newPath)) throw new Error(`env-builder: environment path exists ${newPath}`)
     renameSync(env.path, newPath)

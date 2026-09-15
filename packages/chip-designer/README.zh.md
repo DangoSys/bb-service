@@ -6,16 +6,14 @@ DeepSeek Harness 插件：把一个新 Buckyball chip 从「适配性论证」�
 
 ## 安装
 
-插件由仓库根的 `tools/scripts/install-all.sh` 安装：脚本显式枚举四个插件（workload-integration / chip-designer / ball-designer / verify-runner），依次 `pnpm install && pnpm build`、注册进 dsh profile。`repoPath` 在 profile 的 `cordis.patch.yml` 里按本插件 tool id 声明。手动安装：`cd packages/chip-designer && pnpm install && pnpm build`。
+插件由仓库根的 `tools/scripts/install-all.sh` 安装。工具使用调用会话绑定的 env-builder 环境及其中唯一的 buckyball 组件。手动安装：`cd packages/chip-designer && pnpm install && pnpm build`。
 
 ## 配置
 
-| 键         | 必填 | 默认 | 说明                                                                 |
-| ---------- | ---- | ---- | -------------------------------------------------------------------- |
-| `repoPath` | 是   | —    | 本地 Buckyball checkout 的绝对路径。所有只读工具都被限制在该目录内。 |
+无。仓库路径由调用会话的环境绑定决定。
 
 ## 安全与副作用
 
-- 三个工具严格只读：仅用 `node:fs/promises`，所有路径解析并限制在 `repoPath` 内，路径穿越直接拒绝；不 spawn 任何进程、不写任何文件。
+- 三个工具严格只读：仅用 `node:fs/promises`，所有路径限制在调用会话的 buckyball 检出内，路径穿越直接拒绝；不 spawn 任何进程、不写任何文件。
 - agent 的写集受限：chip 树 `examples/chips/<chip>/**`、新注册 ball 的 balldomain 注册表增行、bind 轮的 bbdev/e2e gitlink 与其配套文件；`arch/src/main/scala/framework/` 不可动。
 - 不新增运行时依赖（TOML 由仓库内最小解析器处理）；执行类命令（`bbdev` 的 submit/status 等）属于独立的 verify-runner 插件，ball 实现属于 ball-designer 插件。

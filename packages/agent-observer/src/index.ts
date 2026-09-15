@@ -22,46 +22,57 @@ export default class AgentObserver extends Service {
   static Config: z<Config> = Config
 
   declare readonly config: Config
-  private readonly store = new ObserverStore()
+  private readonly stores = new Map<string, ObserverStore>()
+  private readonly reporting = new Set<string>()
 
   constructor(ctx: Context, config: Config) {
     super(ctx, 'agentObserver')
     this.config = config
 
     ctx.on('tools/result', (exec: ToolExecution, result: ToolExecutionResult) => {
-      this.store.record(exec, result)
+      if (!exec.agent || this.config.enabled === false) return
+      const id = String(exec.agent.id)
+      let store = this.stores.get(id)
+      if (store === undefined) {
+        store = new ObserverStore()
+        this.stores.set(id, store)
+      }
+      store.record(exec, result)
     })
 
-    ctx.on('session/disposed', (session: Session) => {
-      void this.flush(String(session.id)).catch(error => {
-        ctx.logger.warn(`agent-observer: report issue failed: ${errorMessage(error)}`)
-      })
+    ctx.on('session/disposed', async (session: Session) => {
+      await this.flush(String(session.id))
     })
 
     ctx.tools.register(defineReportTool(this))
   }
 
   /** File the accumulated observations as a GitHub issue, then reset the buffer. */
-  async flush(sessionId = ''): Promise<{ number: number; url: string } | undefined> {
+  async flush(sessionId: string): Promise<{ number: number; url: string } | undefined> {
     const { enabled, org, repo, title } = this.config
     if (enabled === false) return undefined
     if (!org || !repo) {
-      this.ctx.logger.warn('agent-observer: org and repo are not configured; skipping report issue')
-      return undefined
+      throw new Error('agent-observer: org and repo are required')
     }
-    const result = await this.ctx.githubBot.createIssue({
-      org,
-      repo,
-      title: (title ?? DEFAULT_TITLE).replace('{session}', sessionId),
-      body: this.store.render(sessionId),
-    })
-    this.store.clear()
-    return { number: result.number, url: result.url }
+    const store = this.stores.get(sessionId)
+    if (store === undefined) return undefined
+    if (this.reporting.has(sessionId)) throw new Error(`agent-observer: report already running for ${sessionId}`)
+    const count = store.snapshot().length
+    this.reporting.add(sessionId)
+    try {
+      const result = await this.ctx.githubBot.createIssue({
+        org,
+        repo,
+        title: (title ?? DEFAULT_TITLE).replace('{session}', sessionId),
+        body: store.render(sessionId),
+      })
+      store.clear(count)
+      if (store.snapshot().length === 0) this.stores.delete(sessionId)
+      return { number: result.number, url: result.url }
+    } finally {
+      this.reporting.delete(sessionId)
+    }
   }
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 declare module '@deepseek-ai/cordis' {

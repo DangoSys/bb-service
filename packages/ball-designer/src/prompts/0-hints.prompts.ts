@@ -8,7 +8,7 @@
 
 /**
  * Build the hints prompt with the deployment repository path.
- * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
+ * @param repoPath - resolved absolute path of the buckyball checkout.
  * @returns the hint text.
  */
 export function hintsPromptText(repoPath: string): string {

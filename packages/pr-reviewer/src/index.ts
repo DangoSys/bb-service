@@ -27,27 +27,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
-import z from '@deepseek-ai/schemastery'
 import { hintsPromptText } from './prompts/0-hints.prompts.ts'
 import { lookupFailedPromptText } from './prompts/1.1-lookup-failed.prompts.ts'
 import { skillLoadFailedPromptText } from './prompts/1.2-skill-load-failed.prompts.ts'
-import { playbookText } from './prompt.ts'
+import { playbookText } from './prompts/core.prompts.ts'
 
 export const name = 'pr-reviewer'
-export const inject = ['systemPrompt', 'tools']
-
-export interface Config {
-  /** Explicit buckyball checkout path for headless/CI profiles; the env-builder selection supplies it otherwise. */
-  repoPath?: string
-}
-
-/** Schemastery configuration for the pr-reviewer plugin. */
-export const Config: z<Config> = z.object({
-  // repoPath stays optional: interactive sessions take the checkout from the
-  // env-builder selection (the playbook speaks of the symbolic `$BB`); the key
-  // is the explicit override for headless/CI profiles without env-builder.
-  repoPath: z.string().description('buckyball checkout path override for headless/CI profiles'),
-})
+export const inject = ['systemPrompt', 'tools', 'envBuilder']
 
 /** The four stage skills of the review flow. */
 const REVIEW_SKILL = /^review-(workload|chip|ball|verify)$/
@@ -73,13 +59,12 @@ function prependPrompt(exec: ToolExecution, text: string): void {
 /**
  * Register the static review playbook core and the event-triggered prompts.
  * @param ctx - plugin context.
- * @param config - validated plugin configuration.
  */
-export function apply(ctx: Context, config: Config): void {
+export function apply(ctx: Context): void {
   ctx.systemPrompt.section({
     name: 'buckyball:pr-review',
     order: 90,
-    text: playbookText(config.repoPath),
+    text: playbookText(),
   })
 
   ctx.on('tools/result', (exec: ToolExecution, result: ToolExecutionResult) => {

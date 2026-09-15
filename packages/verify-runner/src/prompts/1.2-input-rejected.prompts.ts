@@ -22,6 +22,6 @@ export function inputRejectedPromptText(): string {
   log-dir，只替换该占位符后重提，不得整条重写 analysis 命令。
 - 同 chip 已有运行中任务 → 先 status 轮询前一个任务到终态再重提。
 
-报错是环境级（bbdev 不在 PATH 且无 nix/bbdevRunner 可用、spawn 失败）→ 执行面不可用，重试无
+报错是环境级（bbdev 不在 PATH、配置的 bbdevRunner 不可用、spawn 失败）→ 执行面不可用，重试无
 意义：报错原文记入 FAIL 报告的失败项与疑似归因，按任务失败收尾。`
 }

@@ -8,7 +8,7 @@ Package: `@dangosys/dsh-self-update`
 
 Dependencies: `tools`
 
-config.yaml: optional `root` (repo root, defaults to the repo that contains this package), `script` (install script relative to `root`, default `tools/scripts/install-all.sh`), `logDir` (log directory under `root`, default `.dsh`), `enabled` (default `true`).
+config.yaml: optional `root` (repo root, defaults to the repo that contains this package), `script` (install script relative to `root`, default `tools/scripts/install-all.sh`), `logDir` (log directory under `root`, default `.dsh`), `enabled` (default `true`), `restart` (restart the host after a successful update, default `true`).
 
 ### Tools
 

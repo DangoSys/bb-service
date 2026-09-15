@@ -4,10 +4,11 @@ import { renderReport, summarizeResult, type Observation } from '../tools/libs/r
 /** In-memory record of the tool calls observed during one session. */
 export class ObserverStore {
   private readonly observations: Observation[] = []
+  private nextSeq = 0
 
   record(exec: ToolExecution, result: ToolExecutionResult): void {
     this.observations.push({
-      seq: this.observations.length,
+      seq: this.nextSeq++,
       name: exec.name,
       arguments: exec.arguments,
       isError: result.isError,
@@ -23,7 +24,7 @@ export class ObserverStore {
     return renderReport(sessionId, this.observations)
   }
 
-  clear(): void {
-    this.observations.length = 0
+  clear(count: number = this.observations.length): void {
+    this.observations.splice(0, count)
   }
 }

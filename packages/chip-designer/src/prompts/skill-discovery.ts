@@ -8,7 +8,7 @@
 
 /**
  * Build the skill-discovery block shared by every hints prompt.
- * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
+ * @param repoPath - resolved absolute path of the buckyball checkout.
  * @returns the discovery block text.
  */
 export function skillDiscoveryText(repoPath: string): string {

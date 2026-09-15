@@ -11,6 +11,9 @@ export function defineRenameTool(store: EnvStore) {
       id: { type: 'string', required: true, description: 'New environment id' },
     },
     output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
-    execute: async args => JSON.stringify(store.rename(args.env, args.id)),
+    execute: async args => {
+      store.rename(args.env, args.id)
+      return `renamed ${args.env} to ${args.id}`
+    },
   })
 }

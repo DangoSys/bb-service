@@ -69,7 +69,7 @@ export function hintsPromptText(): string {
   unknown kernel model，plan 跳过并在该模型 workload 步骤 note 里写明理由）。开放/关闭的完整
   设计论证见 ci-verification-guide 白名单节，此处不重述。
 - submit 后用 status 轮询（建议间隔 30s+；RTL 构建与全量回归可达数十分钟，耐心等待）。
-  **只有 state == "success" 才允许进入下一步**；failed/cancelled/unknown 都不算过。
+  **只有 state == "success" 才允许进入下一步**；failed/cancelled 或 status 抛错都不算过。
 - 串行语义分两层：**同 chip 串行 = 工具级守卫**——同一 chip 已有运行中任务时 submit 直接抛错，
   先 status 取前一个任务的终态再重试；**跨 chip 互斥 = CI 作业级**——由 workflow 的
   \`concurrency\` 组 + 持久化根 flock 承担，本工具不做跨 chip 判定。

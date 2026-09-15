@@ -42,6 +42,18 @@ describe('EnvStore', () => {
     expect(() => store.get('project9')).toThrow(/unknown environment/)
   })
 
+  it('requires session detachment before deleting or renaming an environment', () => {
+    const env = store.create()
+    store.attachSession(env.id, 'worker')
+    expect(() => store.delete(env.id)).toThrow(/cannot delete.*bound sessions/)
+    expect(() => store.rename(env.id, 'renamed')).toThrow(/cannot rename.*bound sessions/)
+    expect(existsSync(env.path)).toBe(true)
+    store.detachSession(env.id, 'worker')
+    expect(store.rename(env.id, 'renamed').id).toBe('renamed')
+    store.delete('renamed')
+    expect(store.list()).toEqual([])
+  })
+
   it('select persists selectedId and clears on delete', () => {
     const env = store.create()
     store.select(env.id)
@@ -50,10 +62,10 @@ describe('EnvStore', () => {
     expect(store.selected()).toBeUndefined()
   })
 
-  it('selectRepo requires explicit selection and clears on env change', () => {
+  it('selectRepo selects the addressed environment and clears on env change', () => {
     const env = store.create()
     store.select(env.id)
-    expect(() => store.selectRepo('DangoSys/buckyball')).toThrow(/no component/)
+    expect(() => store.selectRepo(env.id, 'DangoSys/buckyball')).toThrow(/no component/)
     const man = store.load()
     const rec = man.environments.find(e => e.id === env.id)!
     rec.components.push({
@@ -64,9 +76,11 @@ describe('EnvStore', () => {
       status: 'ready',
     })
     writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(man, null, 2)}\n`)
-    expect(store.selectRepo('DangoSys/buckyball')).toBe('DangoSys/buckyball')
-    expect(store.selectedRepo()).toBe('DangoSys/buckyball')
     const env2 = store.create()
+    store.select(env2.id)
+    expect(store.selectRepo(env.id, 'DangoSys/buckyball')).toBe('DangoSys/buckyball')
+    expect(store.selected()?.id).toBe(env.id)
+    expect(store.selectedRepo()).toBe('DangoSys/buckyball')
     store.select(env2.id)
     expect(store.selectedRepo()).toBeUndefined()
   })
@@ -105,7 +119,42 @@ describe('EnvStore', () => {
     expect(store.get(env.id).components[0].status).toBe('ready')
   })
 
-  it('addComponent clones and reset cleans', () => {
+  it('registerComponent completes a planned install and keeps its session binding', () => {
+    const env = store.create()
+    store.planComponent(env.id, 'acme/widget')
+    store.bindComponentSession(env.id, 'acme/widget', 'install-widget')
+    const dir = join(env.path, 'acme/widget')
+    expect(spawnSync('git', ['init', dir]).status).toBe(0)
+    expect(spawnSync('git', ['-C', dir, 'remote', 'add', 'origin', 'https://github.com/acme/widget.git']).status).toBe(
+      0,
+    )
+
+    expect(store.registerComponent(env.id, 'acme/widget')).toBe(dir)
+    expect(store.get(env.id).components).toEqual([
+      expect.objectContaining({ status: 'ready', sessionId: 'install-widget' }),
+    ])
+    expect(() => store.registerComponent(env.id, 'acme/widget')).toThrow(/duplicate component/)
+  })
+
+  it('ensureComponent uses the calling session’s environment regardless of selection', () => {
+    const env = store.create()
+    store.planComponent(env.id, 'acme/widget')
+    store.attachSession(env.id, 'worker')
+    const dir = join(env.path, 'acme/widget')
+    expect(spawnSync('git', ['init', dir]).status).toBe(0)
+    expect(spawnSync('git', ['-C', dir, 'remote', 'add', 'origin', 'https://github.com/acme/widget.git']).status).toBe(
+      0,
+    )
+    store.registerComponent(env.id, 'acme/widget')
+    store.select(store.create().id)
+
+    expect(store.ensureComponent('widget', 'worker')).toBe(dir)
+    expect(() => store.ensureComponent('widget', 'unknown')).toThrow(/must belong to one environment/)
+    store.planComponent(env.id, 'other/widget')
+    expect(() => store.ensureComponent('widget', 'worker')).toThrow(/must have one component named widget, found 2/)
+  })
+
+  it('reset cleans cloned components', () => {
     const bare = join(root, 'bare.git')
     mkdirSync(bare)
     expect(spawnSync('git', ['init', '--bare', bare]).status).toBe(0)
@@ -124,8 +173,6 @@ describe('EnvStore', () => {
     expect(spawnSync('git', ['-C', work, 'push', 'origin', 'HEAD:master']).status).toBe(0)
 
     const env = store.create()
-    // file URL clone via addComponent needs github-shaped ref — call clone path directly through store after hacking:
-    // Use store.addComponent only with github refs. For unit test, clone manually then register via internal path:
     const dir = join(env.path, 'seeded')
     expect(spawnSync('git', ['clone', bare, dir]).status).toBe(0)
     const man = store.load()
@@ -225,6 +272,17 @@ describe('EnvStore', () => {
     expect(next.id).toBe('project2')
   })
 
+  it('removing a background environment’s repository preserves the selected repository', () => {
+    const selected = store.create()
+    const background = store.create()
+    store.planComponent(selected.id, 'acme/widget')
+    store.planComponent(background.id, 'acme/widget')
+    store.selectRepo(selected.id, 'acme/widget')
+    store.removeComponent(background.id, 'acme/widget')
+    expect(store.selected()?.id).toBe(selected.id)
+    expect(store.selectedRepo()).toBe('acme/widget')
+  })
+
   it('bindComponentSession and removeComponent clears bound session', () => {
     const env = store.create()
     const man = store.load()
@@ -273,5 +331,32 @@ describe('EnvStore', () => {
     delete (man.environments[0] as { sessionIds?: string[] }).sessionIds
     writeFileSync(join(root, 'manifest.json'), `${JSON.stringify(man, null, 2)}\n`)
     expect(() => store.load()).toThrow(/missing sessionIds/)
+  })
+
+  it('a session cannot belong to two environments through attach or component binding', () => {
+    const env = store.create()
+    const other = store.create()
+    store.attachSession(env.id, 'worker')
+    store.planComponent(other.id, 'acme/widget')
+    expect(() => store.attachSession(other.id, 'worker')).toThrow(/already has session/)
+    expect(() => store.bindComponentSession(other.id, 'acme/widget', 'worker')).toThrow(/another environment/)
+    expect(store.get(other.id).sessionIds).toEqual([])
+  })
+
+  it('markClean clears all bindings together while keeping the managed components and directory', () => {
+    const env = store.create()
+    store.planComponent(env.id, 'acme/widget')
+    store.bindComponentSession(env.id, 'acme/widget', 'component-worker')
+    store.attachSession(env.id, 'cleanup-worker')
+    store.setRunning(env.id, true)
+    expect(() => store.detachSession(env.id, 'component-worker')).toThrow(/bound to acme\/widget/)
+
+    const cleaned = store.markClean(env.id)
+    expect(cleaned.sessionIds).toEqual([])
+    expect(cleaned.running).toBe(false)
+    expect(cleaned.components).toEqual([expect.objectContaining({ owner: 'acme', repo: 'widget' })])
+    expect(cleaned.components[0].sessionId).toBeUndefined()
+    expect(existsSync(cleaned.path)).toBe(true)
+    expect(store.get(env.id)).toEqual(cleaned)
   })
 })

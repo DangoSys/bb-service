@@ -52,7 +52,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { BbdevToolConfig } from './bbdev-common.ts'
+import { repoPathOf } from './bbdev-common.ts'
 
 /**
  * Source of the kernel lane's own model whitelist, read at plan time (the path
@@ -75,17 +75,9 @@ const STAGE_PHASES: Readonly<Record<string, readonly string[]>> = {
 
 /**
  * Read `KERNEL_MODELS` out of the checked-out bbdev source. Throws on any of the
- * unexpected shapes: no repoPath (the bind leg cannot be built without the
- * tree), an unreadable file, a missing literal, or an empty set.
+ * unexpected shapes: an unreadable file, a missing literal, or an empty set.
  */
-function readKernelModels(repoPath: string | undefined): ReadonlySet<string> {
-  if (repoPath === undefined) {
-    throw new Error(
-      'buckyball_bbdev_plan: the chip/bind leg needs repoPath to read KERNEL_MODELS from ' +
-        `${KERNEL_MODELS_SOURCE}; the kernel whitelist is not mirrored in code, so it cannot be` +
-        ' resolved without the checkout. Pass repoPath (the tool always does).',
-    )
-  }
+function readKernelModels(repoPath: string): ReadonlySet<string> {
   const source = join(repoPath, KERNEL_MODELS_SOURCE)
   let text: string
   try {
@@ -249,10 +241,9 @@ function batchToml(chip: string, backend: string, test: string): string {
 /**
  * Build the ordered command sequence. Throws on any input combination the
  * contract does not define — no fallback sequence is ever invented. Batch
- * commands are pruned against `repoPath` when it is given (the tool always
- * gives it).
+ * commands are pruned against the calling session's checkout.
  */
-function buildVerificationPlan(input: PlanInput, repoPath?: string): PlanResult {
+function buildVerificationPlan(input: PlanInput, repoPath: string): PlanResult {
   const { stage, phase, chip, perf, compilerTouched } = input
   const layer = input.layer ?? 'merge'
   const stems = input.stems ?? []
@@ -297,7 +288,7 @@ function buildVerificationPlan(input: PlanInput, repoPath?: string): PlanResult 
   const batch = (backend: 'bemu' | 'verilator', test: 'elf' | 'pk') => {
     const command = backend === 'bemu' ? 'bebop-bemu' : 'bebop-verilator'
     const toml = batchToml(chip, backend, test)
-    if (repoPath !== undefined && !existsSync(join(repoPath, toml))) {
+    if (!existsSync(join(repoPath, toml))) {
       skippedLanes.push({
         lane: `${command} batch ${test}-tests`,
         toml,
@@ -487,7 +478,7 @@ function buildVerificationPlan(input: PlanInput, repoPath?: string): PlanResult 
 }
 
 /** Build the `buckyball_bbdev_plan` tool definition. */
-export function defineBbdevPlanTool(config: BbdevToolConfig) {
+export function defineBbdevPlanTool() {
   return defineTool({
     name: 'buckyball_bbdev_plan',
     description:
@@ -550,7 +541,7 @@ export function defineBbdevPlanTool(config: BbdevToolConfig) {
     async execute(args, exec) {
       exec.signal.throwIfAborted()
       return JSON.stringify(
-        buildVerificationPlan({ ...args, probes: validateProbeDeclarations(args.probes) }, config.repoPath),
+        buildVerificationPlan({ ...args, probes: validateProbeDeclarations(args.probes) }, repoPathOf(exec)),
         null,
         2,
       )

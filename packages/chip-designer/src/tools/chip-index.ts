@@ -23,7 +23,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { isDirectory, isFile, listDirectory, readTextFile } from './fs-util.ts'
 import { parseToml, tomlString, tomlTable, type TomlTable } from './toml-mini.ts'
 import { walkDesignChain, type ChainTile } from './design-chain.ts'
-import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
+import { resolveRepoPath } from '../repo-path.ts'
 
 /** Design-chain summary for one chip. */
 interface DesignSummary {
@@ -118,7 +118,7 @@ async function summarizeChip(repo: string, chipDirName: string): Promise<ChipSum
 }
 
 /** Build the `buckyball_chip_index` tool definition. */
-export function defineChipIndexTool(ctx: Context, config: RepoPathConfig) {
+export function defineChipIndexTool(ctx: Context) {
   return defineTool({
     name: 'buckyball_chip_index',
     description:
@@ -132,12 +132,12 @@ export function defineChipIndexTool(ctx: Context, config: RepoPathConfig) {
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(_args, exec) {
-      const repo = resolve(resolveRepoPath(ctx, config))
+      const repo = resolve(resolveRepoPath(ctx, exec.agent!.id))
       const chipsDir = join(repo, 'examples/chips')
       if (!(await isDirectory(chipsDir))) {
         throw new Error(
           `buckyball_chip_index: ${chipsDir} does not exist` +
-            ` — the resolved buckyball checkout is "${repo}" (config.repoPath override or the env-builder selection)`,
+            ` — the calling session's buckyball checkout is "${repo}"`,
         )
       }
       const chipNames = (await listDirectory(chipsDir))

@@ -8,7 +8,7 @@
 
 /**
  * Build the ci-fail experience prompt.
- * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
+ * @param repoPath - resolved absolute path of the buckyball checkout.
  * @returns the experience text.
  */
 export function ciFailPromptText(repoPath: string): string {

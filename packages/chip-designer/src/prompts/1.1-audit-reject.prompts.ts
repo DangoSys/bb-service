@@ -9,7 +9,7 @@
 
 /**
  * Build the audit-rejection playbook.
- * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
+ * @param repoPath - resolved absolute path of the buckyball checkout.
  * @param chip - the chip directory name the audit just rejected.
  * @returns the playbook text.
  */

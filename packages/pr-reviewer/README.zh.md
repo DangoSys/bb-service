@@ -6,7 +6,7 @@ DeepSeek Harness 插件：Buckyball PR 提交前的代码内容审查者。挂�
 
 ## 安装
 
-并入 dsh-plugin 仓 `packages/` 后，由仓库根 `tools/scripts/install-all.sh` 自动收编：`pnpm install && pnpm build` 后经 `pnpm dsh plugin --profile web add` 注册进 dsh profile。`repoPath` 在 profile 的 `cordis.patch.yml` 里按本插件 tool id 声明（`.dsh` 的父目录视为 buckyball 仓根）。手动安装：`cd packages/pr-reviewer && pnpm install && pnpm build`。
+并入 dsh-plugin 仓 `packages/` 后，由仓库根 `tools/scripts/install-all.sh` 自动收编：`pnpm install && pnpm build` 后经 `pnpm dsh plugin --profile web add` 注册进 dsh profile。仓库核对使用调用会话绑定的 env-builder 环境。手动安装：`cd packages/pr-reviewer && pnpm install && pnpm build`。
 
 > `@deepseek-ai/dsh-*` 的 dev 依赖跟随 `next` dist-tag，当前是预发布版（`0.1.2-rc.1`）；不带 `--frozen-lockfile` 安装会解析该 pin 下最新版本，对本包没问题，只要四兄弟插件解析到同一套版本即可。
 
@@ -14,9 +14,7 @@ DeepSeek Harness 插件：Buckyball PR 提交前的代码内容审查者。挂�
 
 ## 配置
 
-| 键         | 必填 | 默认 | 含义                                                       |
-| ---------- | ---- | ---- | ---------------------------------------------------------- |
-| `repoPath` | 是   | —    | 本地 buckyball 仓根绝对路径。diff 之外的事实靠它只读核对。 |
+无。仓库路径由调用会话的环境绑定决定。
 
 ## 用法
 
@@ -27,4 +25,4 @@ DeepSeek Harness 插件：Buckyball PR 提交前的代码内容审查者。挂�
 ## 安全面
 
 - 纯 prompt 插件：不注册工具、无网络访问、不写文件。
-- diff 之外的核对全部只读（`git show` / `git ls-tree` / `grep` / `sed` / `find`），只在 `repoPath` 内。
+- diff 之外的核对全部只读（`git show` / `git ls-tree` / `grep` / `sed` / `find`），只在调用会话的 buckyball 检出内。

@@ -12,7 +12,7 @@ import { skillDiscoveryText } from './skill-discovery.js'
 
 /**
  * Build the stage 1–4 hints text.
- * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
+ * @param repoPath - resolved absolute path of the buckyball checkout.
  * @returns the hints text for the design stages.
  */
 export function designHintsPromptText(repoPath: string): string {

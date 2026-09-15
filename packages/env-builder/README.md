@@ -22,23 +22,23 @@ config.yaml: none
 
 5. env_select: Select the active environment.
 
-6. env_select_repo: Select the active repo inside the selected environment.
+6. env_select_repo: Select an environment and its active repo.
 
-7. env_ensure_component: Ensure the selected repo component is cloned; return local path.
+7. env_ensure_component: Ensure the named repo component is cloned in the calling session's environment; return local path.
 
 8. env_bind_component_session: Bind a session id to a component.
 
 9. env_attach_session / env_detach_session: Attach / detach sessions on an environment.
 
-10. env_rename: Rename an environment id.
+10. env_rename: Rename an environment id after all sessions are detached.
 
 11. env_set_running: Set the Live running flag.
 
 12. env_reset: git reset --hard && git clean -fd on every component.
 
-13. env_delete: Delete an environment directory and manifest entry.
+13. env_delete: Delete an environment directory and manifest entry after all sessions are detached.
 
-Environment creation for singularity mode is owned by `@dangosys/dsh-singularity-agent` (`env_create`).
+Environment creation for singularity mode is owned by `@dangosys/dsh-singularity-graphs` (Singularity → New graph).
 
 ### Web APIs
 
@@ -48,7 +48,7 @@ Prefix: `/integrations/env-builder`
 
 2. GET `/selected`: Current selected environment and repo.
 
-3. POST `/selected-repo`: Select repo (body: `{ repo }`).
+3. POST `/selected-repo`: Select environment and repo (body: `{ env, repo }`).
 
 4. DELETE `/environments/:id`: Delete environment.
 

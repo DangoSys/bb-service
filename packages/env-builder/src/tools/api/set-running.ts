@@ -11,6 +11,9 @@ export function defineSetRunningTool(store: EnvStore) {
       running: { type: 'boolean', required: true, description: 'true if running' },
     },
     output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
-    execute: async args => JSON.stringify(store.setRunning(args.env, args.running)),
+    execute: async args => {
+      store.setRunning(args.env, args.running)
+      return `${args.env} is ${args.running ? 'running' : 'stopped'}`
+    },
   })
 }

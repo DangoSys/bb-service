@@ -19,15 +19,11 @@ export function write(res: ServerResponse, status: number, type: string, body: s
   res.end(body)
 }
 
-export async function readBody(req: IncomingMessage): Promise<string> {
+export async function readJson<T>(req: IncomingMessage): Promise<T> {
   const chunks: Buffer[] = []
   for await (const chunk of req) chunks.push(Buffer.from(chunk))
-  return Buffer.concat(chunks).toString('utf8')
-}
-
-export async function readJson<T>(req: IncomingMessage): Promise<T> {
   try {
-    return JSON.parse(await readBody(req)) as T
+    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as T
   } catch {
     throw new HttpError('env-builder: invalid json body', 400)
   }

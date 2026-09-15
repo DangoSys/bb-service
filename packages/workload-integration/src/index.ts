@@ -26,17 +26,15 @@ import { networkDownloadPromptText } from './prompts/1.1-network-download.prompt
 import { auditRejectPromptText } from './prompts/1.2-audit-reject.prompts.ts'
 import { deliveryFailurePromptText } from './prompts/1.3-delivery-failure.prompts.ts'
 import { verifyPromptText } from './prompts/2-verify.prompts.ts'
-import { tryResolveRepoPath } from './repo-path.ts'
+import { resolveRepoPath } from './repo-path.ts'
 import { defineModelInfoTool } from './tools/model-info.ts'
 import { defineExistingModelsIndexTool } from './tools/existing-models-index.ts'
 import { defineWorkloadAuditTool } from './tools/workload-audit.ts'
 
 export const name = 'tool-workload-integration'
-export const inject = ['tools']
+export const inject = ['tools', 'envBuilder']
 
 export interface Config {
-  /** Explicit buckyball checkout path for headless/CI profiles; the env-builder selection supplies it otherwise. */
-  repoPath?: string
   /** HuggingFace fetch timeout in milliseconds. */
   fetchTimeoutMs: number
   /** HuggingFace Read token; anonymous access when unset or empty. */
@@ -47,10 +45,6 @@ export interface Config {
 
 /** Schemastery configuration for the buckyball plugin. */
 export const Config: z<Config> = z.object({
-  // repoPath stays optional: interactive sessions resolve the checkout from
-  // the env-builder selection at tool-call time; the key is the explicit
-  // override for headless/CI profiles without env-builder.
-  repoPath: z.string().description('buckyball checkout path override for headless/CI profiles'),
   fetchTimeoutMs: z.number().default(30000),
   // hfToken / hfEndpoint stay optional: anonymous HuggingFace access works
   // for public models, so a missing token must not fail plugin load. The key
@@ -60,19 +54,11 @@ export const Config: z<Config> = z.object({
   hfEndpoint: z.string().description('HuggingFace API base URL; set hfEndpoint in config.yml'),
 })
 
-/** Grounding tools whose success injects the hints prompt. */
-const HINT_TOOLS = new Set(['buckyball_model_info', 'buckyball_existing_models_index'])
-
 /** Failed bash commands matching this pattern get the network-download playbook. */
 const HF_DOWNLOAD_COMMAND = /huggingface\.co|hf_hub_download|huggingface-cli|\bhf\s+download\b/
 
 /** Failed bash commands matching this pattern get the delivery-failure playbook. */
 const DELIVERY_COMMAND = /\bgh\s+pr\s+create\b/
-
-/** Join the settled result's text blocks for ACCEPT / REQUIRES FIX matching. */
-function resultText(result: ToolExecutionResult): string {
-  return result.content.flatMap(block => (block.type === 'text' ? [block.text] : [])).join('\n')
-}
 
 /**
  * Register the workload tools and the `tools/result` prompt triggers. Both
@@ -83,8 +69,8 @@ function resultText(result: ToolExecutionResult): string {
  */
 export function apply(ctx: Context, config: Config): void {
   ctx.tools.register(defineModelInfoTool(config))
-  ctx.tools.register(defineExistingModelsIndexTool(ctx, config))
-  ctx.tools.register(defineWorkloadAuditTool(ctx, config))
+  ctx.tools.register(defineExistingModelsIndexTool(ctx))
+  ctx.tools.register(defineWorkloadAuditTool(ctx))
 
   ctx.on('tools/result', (exec: ToolExecution, result: ToolExecutionResult) => {
     const agent = exec.agent
@@ -110,18 +96,18 @@ export function apply(ctx: Context, config: Config): void {
       return
     }
 
-    // [0 hints] after a grounding-tool success. A model_info error is a
+    // [0 hints] after the local checkout inventory succeeds. A model_info error is a
     // HuggingFace fetch failure and gets [1.1 network-download]; an
     // existing_models_index error is self-describing (its message names the
     // missing tree or the checkout-selection fix) and gets nothing.
-    if (HINT_TOOLS.has(exec.name)) {
+    if (exec.name === 'buckyball_model_info') {
       if (result.isError) {
-        if (exec.name === 'buckyball_model_info') {
-          injectPrompt(networkDownloadPromptText(`${exec.name} ${JSON.stringify(exec.arguments)}`))
-        }
-        return
+        injectPrompt(networkDownloadPromptText(`${exec.name} ${JSON.stringify(exec.arguments)}`))
       }
-      injectPrompt(hintsPromptText(tryResolveRepoPath(ctx, config) ?? '$BB'))
+      return
+    }
+    if (exec.name === 'buckyball_existing_models_index') {
+      if (!result.isError) injectPrompt(hintsPromptText(resolveRepoPath(ctx, agent.id)))
       return
     }
 
@@ -133,12 +119,14 @@ export function apply(ctx: Context, config: Config): void {
     // checklist (each prepend lands at the front of next-step).
     if (result.isError) return
     const { model } = exec.arguments as { model: string }
-    const text = resultText(result)
-    if (text.includes('result: REQUIRES FIX')) {
+    const verdict = (result.value as string).match(/^result: (.+)$/m)?.[1]
+    if (verdict === 'REQUIRES FIX') {
       injectPrompt(auditRejectPromptText(model))
-    } else if (text.includes('result: ACCEPT')) {
-      injectPrompt(verifyPromptText(tryResolveRepoPath(ctx, config) ?? '$BB', model))
+    } else if (verdict === 'ACCEPT') {
+      injectPrompt(verifyPromptText(resolveRepoPath(ctx, agent.id), model))
       injectPrompt(auditAcceptPromptText(model))
+    } else {
+      throw new Error(`unexpected buckyball_workload_audit verdict: ${verdict}`)
     }
   })
 }

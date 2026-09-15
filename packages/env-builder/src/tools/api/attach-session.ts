@@ -11,6 +11,9 @@ export function defineAttachSessionTool(store: EnvStore) {
       sessionId: { type: 'string', required: true, description: 'Session id' },
     },
     output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
-    execute: async args => JSON.stringify(store.attachSession(args.env, args.sessionId)),
+    execute: async args => {
+      store.attachSession(args.env, args.sessionId)
+      return `attached session ${args.sessionId} to ${args.env}`
+    },
   })
 }

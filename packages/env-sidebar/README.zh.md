@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-功能：官方右侧栏 Environments（环境）页面 tab。新建/安装只向当前会话投递意图（人类不编排）。标签与引导页双语，带图标。
+功能：官方右侧栏 Environments（环境）页面 tab。环境在 Singularity 中新建，安装向当前会话投递意图。标签与引导页双语，带图标。
 
 包名：`@dangosys/dsh-env-sidebar`
 
@@ -16,7 +16,7 @@
 
 ### 注册的 Web API：
 
-无（列表/选中仍读 `/integrations/env-builder/*`；创建/安装走 agent）
+无（列表/选中仍读 `/integrations/env-builder/*`；安装走 agent）
 
 ### 维护的 Service 状态
 

@@ -126,26 +126,30 @@ export function defineModelInfoTool(config: ModelInfoConfig) {
       // Built per call so a bad proxy scheme fails this tool call, not plugin load.
       const dispatcher = hfDispatcher()
 
-      const info = JSON.parse(
-        await fetchText(`${endpoint}/api/models/${id}`, config, exec.signal, dispatcher),
-      ) as Record<string, unknown>
-      if (!Array.isArray(info.siblings)) {
-        // The Hub /api/models/<id> response always carries a siblings array;
-        // any other shape is an API drift to fail on, not to default around.
-        throw new Error(
-          `unexpected HuggingFace model response for ${id}: siblings is not an array (got ${JSON.stringify(info.siblings)})`,
-        )
-      }
-      const siblings = (info.siblings as { rfilename: string }[]).map(sibling => sibling.rfilename)
+      try {
+        const info = JSON.parse(
+          await fetchText(`${endpoint}/api/models/${id}`, config, exec.signal, dispatcher),
+        ) as Record<string, unknown>
+        if (!Array.isArray(info.siblings)) {
+          // The Hub /api/models/<id> response always carries a siblings array;
+          // any other shape is an API drift to fail on, not to default around.
+          throw new Error(
+            `unexpected HuggingFace model response for ${id}: siblings is not an array (got ${JSON.stringify(info.siblings)})`,
+          )
+        }
+        const siblings = (info.siblings as { rfilename: string }[]).map(sibling => sibling.rfilename)
 
-      return [
-        `model: ${id}`,
-        `url: https://huggingface.co/${id}`,
-        `pipeline_tag: ${String(info.pipeline_tag ?? 'unknown')}`,
-        `library: ${String(info.library_name ?? 'unknown')}`,
-        `sha: ${String(info.sha ?? 'unknown')}`,
-        `files: ${siblings.join(', ')}`,
-      ].join('\n')
+        return [
+          `model: ${id}`,
+          `url: https://huggingface.co/${id}`,
+          `pipeline_tag: ${String(info.pipeline_tag ?? 'unknown')}`,
+          `library: ${String(info.library_name ?? 'unknown')}`,
+          `sha: ${String(info.sha ?? 'unknown')}`,
+          `files: ${siblings.join(', ')}`,
+        ].join('\n')
+      } finally {
+        await dispatcher.destroy()
+      }
     },
   })
 }

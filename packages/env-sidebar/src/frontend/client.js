@@ -22,14 +22,13 @@ window.__ModuleLoader__.load({
     const zh = {
       'type.label': '环境',
       'guide.title': '环境',
-      'guide.description': '通过当前 agent 创建环境并安装仓库。',
+      'guide.description': '在 Singularity 中新建环境，通过当前 agent 安装仓库。',
     }
     const en = {
       'type.label': 'Environments',
       'guide.title': 'Environments',
-      'guide.description': 'Create environments and install repositories through the current agent.',
+      'guide.description': 'Create environments in Singularity and install repositories through the current agent.',
     }
-    const STATUSES = new Set(['ready', 'modified', 'installing'])
     const CSS = `
 .dsh-env-root{--dsh-env-panel:var(--dsw-alias-bg-secondary,#f3f5f8);--dsh-env-surface:var(--dsw-alias-bg-primary,#fff);--dsh-env-surface-muted:var(--dsw-alias-bg-tertiary,#f8fafc);--dsh-env-border:var(--dsw-alias-border-l3,#dfe4eb);--dsh-env-text:var(--dsw-alias-label-primary,#1f2937);--dsh-env-muted:var(--dsw-alias-label-tertiary,#8993a3);display:flex;flex:1 1 auto;flex-direction:column;gap:10px;min-height:0;min-width:0;overflow:auto;padding:10px;box-sizing:border-box;background:var(--dsh-env-panel);font:13px system-ui;color:var(--dsh-env-text)}
 @media (prefers-color-scheme:dark){.dsh-env-root{--dsh-env-panel:var(--dsw-alias-bg-secondary,#171b23);--dsh-env-surface:var(--dsw-alias-bg-primary,#1c212b);--dsh-env-surface-muted:var(--dsw-alias-bg-tertiary,#202733);--dsh-env-border:var(--dsw-alias-border-l3,#303846);--dsh-env-text:var(--dsw-alias-label-primary,#e5e7eb);--dsh-env-muted:var(--dsw-alias-label-tertiary,#8d98aa)}}
@@ -95,18 +94,6 @@ window.__ModuleLoader__.load({
       const text = await res.text()
       if (!res.ok) throw new Error(text || res.statusText)
     }
-    function assertEnv(env) {
-      if (typeof env.running !== 'boolean') throw new Error(`env-sidebar: env ${env.id} missing boolean running`)
-      if (!Array.isArray(env.components)) throw new Error(`env-sidebar: env ${env.id} missing components`)
-      for (const c of env.components) {
-        if (!STATUSES.has(c.status)) throw new Error(`env-sidebar: invalid component status ${c.status}`)
-      }
-      if (!Array.isArray(env.sessionIds)) throw new Error(`env-sidebar: env ${env.id} missing sessionIds`)
-      for (const sid of env.sessionIds) {
-        if (typeof sid !== 'string' || !sid) throw new Error(`env-sidebar: env ${env.id} invalid sessionId`)
-      }
-    }
-
     function sessionTitle(s) {
       const title = s.displayTitle || s.title
       if (typeof title !== 'string' || !title) throw new Error(`env-sidebar: session ${s.id} missing title`)
@@ -155,7 +142,7 @@ window.__ModuleLoader__.load({
       return roots.map(node)
     }
 
-    function EnvironmentsBrowser({ wide, openSession, sessionsList, ask, label }) {
+    function EnvironmentsBrowser({ openSession, sessionsList, ask, label }) {
       const [envs, setEnvs] = useState([])
       const [sel, setSel] = useState(null)
       const [selRepo, setSelRepo] = useState(null)
@@ -168,15 +155,12 @@ window.__ModuleLoader__.load({
       )
       async function reload() {
         const [list, selected] = await Promise.all([api('GET', '/environments'), api('GET', '/selected')])
-        if (!Array.isArray(list)) throw new Error('env-sidebar: environments is not an array')
-        for (const env of list) assertEnv(env)
         setEnvs(list)
         if (selected == null) {
           setSel(null)
           setSelRepo(null)
           return
         }
-        if (typeof selected.running !== 'boolean') throw new Error('env-sidebar: selected missing boolean running')
         setSel(selected.id)
         setSelRepo(selected.repo ?? null)
       }
@@ -198,10 +182,6 @@ window.__ModuleLoader__.load({
         }
       }
 
-      if (!wide) {
-        return h('div', { className: 'dsh-env-root', title: label }, label.slice(0, 1))
-      }
-
       return h(
         'div',
         { className: 'dsh-env-root' },
@@ -212,36 +192,21 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'dsh-env-actions' },
-            deleteMode
-              ? h(
-                  Tooltip,
-                  { label: 'Exit delete mode', side: 'bottom', delayMs: 500 },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'dsh-env-icon danger',
-                      'aria-label': 'Exit delete mode',
-                      onClick: () => setDeleteMode(false),
-                    },
-                    h(IconCloseFill14),
-                  ),
-                )
-              : h(
-                  Tooltip,
-                  { label: 'New environment', side: 'bottom', delayMs: 500 },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'dsh-env-icon',
-                      'aria-label': 'New environment',
-                      disabled: busy,
-                      onClick: () => run(() => ask('Create a new environment with env_create.')),
-                    },
-                    h(IconProjectAddOutline16),
-                  ),
+            deleteMode &&
+              h(
+                Tooltip,
+                { label: 'Exit delete mode', side: 'bottom', delayMs: 500 },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'dsh-env-icon danger',
+                    'aria-label': 'Exit delete mode',
+                    onClick: () => setDeleteMode(false),
+                  },
+                  h(IconCloseFill14),
                 ),
+              ),
             !deleteMode &&
               h(
                 'button',
@@ -379,10 +344,11 @@ window.__ModuleLoader__.load({
                     {
                       key: ref,
                       type: 'button',
-                      className: `dsh-env-tag ${c.status}${selRepo === ref ? ' on' : ''}`,
+                      className: `dsh-env-tag ${c.status}${on && selRepo === ref ? ' on' : ''}`,
+                      disabled: busy,
                       onClick: () => {
                         if (deleteMode) return
-                        void run(() => api('POST', '/selected-repo', { repo: ref }))
+                        void run(() => api('POST', '/selected-repo', { env: e.id, repo: ref }))
                       },
                     },
                     h('span', { className: 'dsh-env-tag-diamond' }, '◆'),
@@ -474,7 +440,6 @@ window.__ModuleLoader__.load({
       function EnvironmentsBody() {
         const label = t('type.label')
         return h(EnvironmentsBrowser, {
-          wide: true,
           label,
           sessionsList: ctx.sessions.list,
           openSession: sid => {

@@ -1,13 +1,13 @@
 /**
  * Run-failed prompt: a `buckyball_bbdev_status` poll reported a terminal
- * `failed` or `unknown` — evidence first, then the attribution decision tree,
+ * `failed` — evidence first, then the attribution decision tree,
  * the probe-round graded failure semantics, and the FAIL post-back's four
  * required elements.
  * @module dsh-verify-runner/prompts/1.1-run-failed
  */
 
 export function runFailedPromptText(): string {
-  return `## verify-runner 失败处置（运行终态 failed/unknown）
+  return `## verify-runner 失败处置（运行终态 failed）
 
 1. 先取证再行动：读 status 返回的 logTail，再看 $BB/log/ 下对应时间戳目录里的仿真日志。
    bdb.ndjson 是 NDJSON，每行一个事件对象（形态见 ci-verification-guide；PMCTRACE 不在 bemu

@@ -20,15 +20,12 @@ export function defineStatusTool(runner: InstallRunner) {
       lines.push(`log: ${runner.logPath}`)
 
       if (state.phase === 'ok') {
-        lines.push(
-          '',
-          'self-update finished. The host restarts automatically to load the rebuilt plugins; this session resumes after the restart.',
-        )
+        lines.push('', 'self-update finished. The rebuilt plugins load when the host restarts.')
       } else if (state.phase === 'failed') {
         lines.push('', 'self-update failed. Inspect the full log before retrying.')
       }
 
-      if (runner.logExists()) {
+      if (state.phase !== 'idle') {
         const tail = readTailFile(runner.logPath)
         lines.push('', '--- tail ---', tail || '(empty)')
       }

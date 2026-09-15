@@ -11,7 +11,7 @@
 
 /**
  * Build the pre-delivery verification checklist.
- * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
+ * @param repoPath - resolved absolute path of the buckyball checkout.
  * @param command - the delivery command that triggered the injection.
  * @returns the verification checklist text.
  */

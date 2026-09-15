@@ -26,8 +26,7 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
 // TS program without adding a runtime edge.
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import type { ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
-import z from '@deepseek-ai/schemastery'
-import { corePromptText } from './prompt.ts'
+import { corePromptText } from './prompts/core.prompts.ts'
 import { fitHintsPromptText } from './prompts/0.1-fit-hints.prompts.js'
 import { designHintsPromptText } from './prompts/0.2-design-hints.prompts.js'
 import { auditAcceptPromptText } from './prompts/1.0-audit-accept.prompts.js'
@@ -36,26 +35,13 @@ import { deliveryFailPromptText } from './prompts/1.2-delivery-fail.prompts.js'
 import { buildDriftPromptText } from './prompts/1.3-build-drift.prompts.js'
 import { verifyFailPromptText } from './prompts/1.4-verify-fail.prompts.js'
 import { verifyPromptText } from './prompts/2-verify.prompts.js'
-import { tryResolveRepoPath } from './repo-path.ts'
+import { resolveRepoPath } from './repo-path.ts'
 import { defineChipAuditTool } from './tools/chip-audit.ts'
 import { defineChipIndexTool } from './tools/chip-index.ts'
 import { defineCoreBallIndexTool } from './tools/core-ball-index.ts'
 
 export const name = 'tool-chip-designer'
-export const inject = ['tools', 'systemPrompt']
-
-export interface Config {
-  /** Explicit buckyball checkout path for headless/CI profiles; the env-builder selection supplies it otherwise. */
-  repoPath?: string
-}
-
-/** Schemastery configuration for the chip-designer plugin. */
-export const Config: z<Config> = z.object({
-  // repoPath stays optional: interactive sessions resolve the checkout from
-  // the env-builder selection at tool-call time; the key is the explicit
-  // override for headless/CI profiles without env-builder.
-  repoPath: z.string().description('buckyball checkout path override for headless/CI profiles'),
-})
+export const inject = ['tools', 'systemPrompt', 'envBuilder']
 
 /** Delivery commands whose result gates the round (verify checklist on success, delivery-fail playbook on error). */
 const DELIVERY_COMMAND = /\bgh\s+pr\s+(?:create|edit|ready)\b|\bgit\s+push\b/
@@ -67,38 +53,20 @@ const VERDICT_READBACK = /\bgh\s+(?:pr\s+view|api)\b/
 const VERDICT_FAIL = /VERDICT:\s*FAIL/
 
 /**
- * Read the audit verdict out of the tool's canonical value (a JSON string,
- * per the tool's `output.schema`). Anything unexpected yields `undefined`.
- */
-function auditVerdict(result: ToolExecutionResult): 'ACCEPT' | 'REQUIRES FIX' | undefined {
-  if (result.isError || typeof result.value !== 'string') return undefined
-  try {
-    const parsed = JSON.parse(result.value) as { result?: unknown }
-    return parsed.result === 'ACCEPT' || parsed.result === 'REQUIRES FIX' ? parsed.result : undefined
-  } catch {
-    return undefined
-  }
-}
-
-/**
  * Register the prompt section, the event-triggered prompt injections, and the
  * read-only grounding/audit tools. Both registries dispose their
  * contributions with the calling fiber, so plain calls suffice here.
  * @param ctx - plugin context.
- * @param config - validated plugin configuration.
  */
-export function apply(ctx: Context, config: Config): void {
-  // The static core is composed at load: only an explicit repoPath override is
-  // embedded (the env-builder selection is runtime state that would go stale
-  // in a static section); without one the text speaks of the symbolic `$BB`.
+export function apply(ctx: Context): void {
   ctx.systemPrompt.section({
     name: 'buckyball:chip-designer',
     order: 61,
-    text: corePromptText(config.repoPath),
+    text: corePromptText(),
   })
-  ctx.tools.register(defineChipIndexTool(ctx, config))
-  ctx.tools.register(defineCoreBallIndexTool(ctx, config))
-  ctx.tools.register(defineChipAuditTool(ctx, config))
+  ctx.tools.register(defineChipIndexTool(ctx))
+  ctx.tools.register(defineCoreBallIndexTool(ctx))
+  ctx.tools.register(defineChipAuditTool(ctx))
 
   ctx.on('tools/result', (exec: ToolExecution, result: ToolExecutionResult) => {
     if (!exec.agent) return
@@ -121,13 +89,14 @@ export function apply(ctx: Context, config: Config): void {
     // verify-fail playbook.
     if (exec.name === 'bash') {
       const { command } = exec.arguments as { command: string }
-      const repoPath = tryResolveRepoPath(ctx, config) ?? '$BB'
       if (DELIVERY_COMMAND.test(command)) {
-        prepend(result.isError ? deliveryFailPromptText(command) : verifyPromptText(repoPath, command))
+        prepend(
+          result.isError ? deliveryFailPromptText(command) : verifyPromptText(resolveRepoPath(ctx, agent.id), command),
+        )
       } else if (result.isError) {
         if (BUILD_COMMAND.test(command)) prepend(buildDriftPromptText(command))
       } else if (VERDICT_READBACK.test(command) && VERDICT_FAIL.test(JSON.stringify(result.value))) {
-        prepend(verifyFailPromptText(repoPath))
+        prepend(verifyFailPromptText(resolveRepoPath(ctx, agent.id)))
       }
       return
     }
@@ -137,17 +106,20 @@ export function apply(ctx: Context, config: Config): void {
     // their own tool feedback.
     if (exec.name === 'buckyball_chip_index' || exec.name === 'buckyball_core_ball_index') {
       if (result.isError) return
-      const repoPath = tryResolveRepoPath(ctx, config) ?? '$BB'
+      const repoPath = resolveRepoPath(ctx, agent.id)
       prepend(exec.name === 'buckyball_chip_index' ? fitHintsPromptText(repoPath) : designHintsPromptText(repoPath))
       return
     }
 
     // [audit-accept prompt] after an audit ACCEPT; [audit-reject prompt] after a
-    // REQUIRES FIX or an errored audit.
-    if (exec.name !== 'buckyball_chip_audit') return
+    // REQUIRES FIX. Tool errors already carry their cause.
+    if (exec.name !== 'buckyball_chip_audit' || result.isError) return
     const { chip } = exec.arguments as { chip: string }
-    const verdict = auditVerdict(result)
-    const repoPath = tryResolveRepoPath(ctx, config) ?? '$BB'
+    const verdict = JSON.parse(result.value as string).result
+    if (verdict !== 'ACCEPT' && verdict !== 'REQUIRES FIX') {
+      throw new Error(`unexpected buckyball_chip_audit verdict: ${verdict}`)
+    }
+    const repoPath = resolveRepoPath(ctx, agent.id)
     prepend(verdict === 'ACCEPT' ? auditAcceptPromptText(repoPath, chip) : auditRejectPromptText(repoPath, chip))
   })
 }

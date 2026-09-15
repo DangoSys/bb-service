@@ -20,4 +20,5 @@ none
 
 ### Service state
 
-- `store`: in-memory `ObserverStore` of recorded tool calls for the current session.
+- `stores`: session ID → in-memory `ObserverStore`; successful reports consume only the observations included in that report.
+- `reporting`: session IDs with an in-flight report; concurrent reports for the same session throw.

@@ -99,7 +99,7 @@ import {
 } from './ball-index.ts'
 import { BALL_ISA_MACRO_PATTERN, ISA_FILE_PATTERN } from './isa-occupancy.ts'
 import { parseToml, tomlArray, tomlNumber, tomlString, tomlTable, type TomlTable } from './toml-mini.ts'
-import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
+import { resolveRepoPath } from '../repo-path.ts'
 
 /** One audit check outcome. */
 interface AuditCheck {
@@ -1503,7 +1503,7 @@ async function runBallAudit(repo: string, ball: string, core: string, chip?: str
 }
 
 /** Build the `buckyball_ball_audit` tool definition. */
-export function defineBallAuditTool(ctx: Context, config: RepoPathConfig) {
+export function defineBallAuditTool(ctx: Context) {
   return defineTool({
     name: 'buckyball_ball_audit',
     description:
@@ -1569,7 +1569,7 @@ export function defineBallAuditTool(ctx: Context, config: RepoPathConfig) {
       if (args.chip !== undefined && !isSafeSegmentName(args.chip)) {
         throw new Error(`invalid chip directory name: ${args.chip}`)
       }
-      const repo = resolve(resolveRepoPath(ctx, config))
+      const repo = resolve(resolveRepoPath(ctx, exec.agent!.id))
       // Repo-level structure: missing entirely means the checkout itself is
       // wrong, so throw with a path hint instead of reporting per-ball
       // failures against the wrong tree.
@@ -1581,8 +1581,7 @@ export function defineBallAuditTool(ctx: Context, config: RepoPathConfig) {
       ]) {
         if (!(await isDirectory(dir))) {
           throw new Error(
-            `buckyball_ball_audit: ${dir} does not exist` +
-              ` — the resolved buckyball checkout is "${repo}" (config.repoPath override or the env-builder selection)`,
+            `buckyball_ball_audit: ${dir} does not exist` + ` — the calling session's buckyball checkout is "${repo}"`,
           )
         }
       }

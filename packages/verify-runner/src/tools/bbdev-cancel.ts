@@ -12,7 +12,14 @@
  */
 
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { isPidAlive, isValidTaskId, readTaskRecord, recordState, type BbdevToolConfig } from './bbdev-common.ts'
+import {
+  isPidAlive,
+  isValidTaskId,
+  readTaskRecord,
+  recordState,
+  repoPathOf,
+  type BbdevToolConfig,
+} from './bbdev-common.ts'
 
 /** Grace period before escalating SIGTERM -> SIGKILL (ms). */
 const TERM_GRACE_MS = 5000
@@ -41,7 +48,7 @@ export function defineBbdevCancelTool(config: BbdevToolConfig) {
       '上游 bbdev 未安装信号处理器，幸存于组级信号的后端子进程（如 iii server）可能残留到下一次 bbdev 调用清理。' +
       '终态由提交时的 exit listener 写入记录：信号死亡即 cancelled（exitCode 128+signum）。' +
       '非法 taskId、pid 已消失但记录无退出码（结果不可判定）、SIGKILL 后仍无终态记录等情况直接抛错；' +
-      '从未提交过的合法 taskId 返回 state "unknown"，已结束的任务如实返回其终态。',
+      '任务记录不存在时直接抛错，已结束的任务如实返回其终态。',
     parameters: {
       taskId: {
         type: 'string',
@@ -58,10 +65,7 @@ export function defineBbdevCancelTool(config: BbdevToolConfig) {
         throw new Error(`invalid taskId: ${JSON.stringify(args.taskId)} (must be a single path segment)`)
       }
       const record = await readTaskRecord(config.taskDir, args.taskId)
-      if (record === undefined) {
-        // Valid name, never submitted to this taskDir: spec'd "unknown" state.
-        return JSON.stringify({ taskId: args.taskId, cancelled: false, state: 'unknown' }, null, 2)
-      }
+      if (record.repoPath !== repoPathOf(exec)) throw new Error(`task ${args.taskId}: belongs to another repository`)
       if (record.exitCode !== undefined) {
         return JSON.stringify(
           {
@@ -85,7 +89,7 @@ export function defineBbdevCancelTool(config: BbdevToolConfig) {
       // listener (this host's event loop) writes it on death.
       const terminal = async (): Promise<boolean> => {
         const fresh = await readTaskRecord(config.taskDir, args.taskId)
-        return fresh !== undefined && fresh.exitCode !== undefined
+        return fresh.exitCode !== undefined
       }
 
       // Before the signals: SIGTERM/SIGKILL are the effect, and an abort must
@@ -101,7 +105,7 @@ export function defineBbdevCancelTool(config: BbdevToolConfig) {
       }
 
       const fresh = await readTaskRecord(config.taskDir, args.taskId)
-      if (fresh === undefined || fresh.exitCode === undefined) {
+      if (fresh.exitCode === undefined) {
         throw new Error(
           `task "${args.taskId}" (pid ${record.pid}) did not reach a terminal record after cancel` +
             ` — outcome unresolvable; inspect ${record.logPath}`,

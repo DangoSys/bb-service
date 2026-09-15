@@ -12,6 +12,9 @@ export function defineBindComponentSessionTool(store: EnvStore) {
       sessionId: { type: 'string', required: true, description: 'Session id' },
     },
     output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
-    execute: async args => JSON.stringify(store.bindComponentSession(args.env, args.repo, args.sessionId)),
+    execute: async args => {
+      store.bindComponentSession(args.env, args.repo, args.sessionId)
+      return `bound session ${args.sessionId} to ${args.repo} in ${args.env}`
+    },
   })
 }

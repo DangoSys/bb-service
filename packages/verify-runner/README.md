@@ -8,13 +8,13 @@ Package: `@dangosys/dsh-verify-runner`
 
 Dependencies: tools, systemPrompt
 
-config.yaml: `repoPath`, optional `taskDir` (per-task `<taskId>.log` / `<taskId>.json` registry directory, default `<tmpdir>/dsh-verify-runner`), optional `bbdevRunner` (bbdev executable override, intended for test stubs; otherwise resolution is `bbdev` on `PATH`, falling back to wrapping the whole call as `nix develop -c bbdev ...` with cwd = `repoPath`, and erroring only when neither `bbdev` nor `nix` is reachable).
+config.yaml: optional `taskDir` (per-task `<taskId>.log` / `<taskId>.json` registry directory, default `<tmpdir>/dsh-verify-runner`), optional `bbdevRunner` (bbdev executable override, intended for test stubs; otherwise executes `bbdev` on `PATH`). The calling session cwd is the buckyball checkout. A missing executable fails the call; the host must already provide the required environment.
 
 ### Tools
 
 1. buckyball_bbdev_submit: `{ command, operation, args? }`. Submit a whitelisted bbdev workflow task detached and return immediately with the taskId and logPath; only one running task is allowed per chip at a time.
 
-2. buckyball_bbdev_status: `{ taskId, tailLines? }`. Poll state (running / success / failed / cancelled / unknown), exit code, and log tail — in bbdev script mode the process exit code is the task's terminal state.
+2. buckyball_bbdev_status: `{ taskId, tailLines? }`. Poll state (running / success / failed / cancelled), exit code, and log tail — in bbdev script mode the process exit code is the task's terminal state. Missing records/logs and disappeared processes without a terminal record throw.
 
 3. buckyball_bbdev_cancel: `{ taskId }`. SIGTERM the whole process group, escalating to SIGKILL after ~5s if it survives.
 
@@ -22,11 +22,11 @@ config.yaml: `repoPath`, optional `taskDir` (per-task `<taskId>.log` / `<taskId>
 
 5. buckyball_bbdev_junit_read: `{ chip }`. Read the chip's bebop nextest JUnit artifacts (all three layouts probed in practice) — files with mtime, suite stats, and failing test names; returns `files: []` when the round produced none.
 
-6. buckyball_bbdev_probe_logdir: `{ chip, stem, simStartedAt }`. Locate the probe round's single log dir under `<repoPath>/log/` by the glob `*-<chip>-*-bemu-<stem>`, filtered to mtime later than `simStartedAt`; both zero and multiple candidates throw.
+6. buckyball_bbdev_probe_logdir: `{ chip, stem, simStartedAt }`. Locate the probe round's single log dir under the calling session checkout's `log/` by the glob `*-<chip>-*-bemu-<stem>`, filtered to mtime later than `simStartedAt`; both zero and multiple candidates throw.
 
 7. buckyball_bbdev_probe_read: `{ logDir }`. Read the round's `bdb.ndjson` tallies (bytes, mtime, lines, itrace, mvin/mvout) plus the verbatim `analysis.txt`.
 
-Only commands in `BBDEV_COMMANDS` are accepted — its single source of truth is that constant in `src/tools/bbdev-common.ts`, and the derived `BBDEV_ALLOWED` summary string is used in rejection messages; everything else is rejected before spawning. `repoPath` is read-only throughout; PR comments/reviews go only through `gh`.
+Only commands in `BBDEV_COMMANDS` are accepted — its single source of truth is that constant in `src/tools/bbdev-common.ts`, and the derived `BBDEV_ALLOWED` summary string is used in rejection messages; everything else is rejected before spawning. The calling session checkout is read-only throughout; PR comments/reviews go only through `gh`.
 
 ### Additional configuration required to run CI
 

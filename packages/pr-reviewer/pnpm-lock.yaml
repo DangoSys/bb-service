@@ -7,6 +7,9 @@ settings:
 importers:
   .:
     devDependencies:
+      '@dangosys/dsh-env-builder':
+        specifier: link:../env-builder
+        version: link:../env-builder
       '@deepseek-ai/cordis':
         specifier: link:../../thirdparty/deepseek-harness/vendor/cordis
         version: link:../../thirdparty/deepseek-harness/vendor/cordis
@@ -19,9 +22,6 @@ importers:
       '@deepseek-ai/dsh-tools':
         specifier: link:../../thirdparty/deepseek-harness/packages/core/tools
         version: link:../../thirdparty/deepseek-harness/packages/core/tools
-      '@deepseek-ai/schemastery':
-        specifier: link:../../thirdparty/deepseek-harness/vendor/schemastery
-        version: link:../../thirdparty/deepseek-harness/vendor/schemastery
       '@types/node':
         specifier: ^24
         version: 24.13.3

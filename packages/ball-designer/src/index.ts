@@ -26,8 +26,7 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
 // TS program without adding a runtime edge.
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import type { ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
-import z from '@deepseek-ai/schemastery'
-import { playbookText } from './prompt.ts'
+import { playbookText } from './prompts/core.prompts.ts'
 import { hintsPromptText } from './prompts/0-hints.prompts.ts'
 import { auditAcceptPromptText } from './prompts/1.0-audit-accept.prompts.ts'
 import { ciPassPromptText } from './prompts/1.1-ci-pass.prompts.ts'
@@ -37,26 +36,13 @@ import { deliveryFailPromptText } from './prompts/1.4-delivery-failure.prompts.t
 import { ciFailPromptText } from './prompts/1.5-ci-fail.prompts.ts'
 import { manifestPreFailPromptText } from './prompts/1.6-manifest-pre-fail.prompts.ts'
 import { verifyPromptText } from './prompts/2-verify.prompts.ts'
-import { tryResolveRepoPath } from './repo-path.ts'
+import { resolveRepoPath } from './repo-path.ts'
 import { defineBallAuditTool } from './tools/ball-audit.ts'
 import { defineBallIndexTool } from './tools/ball-index.ts'
 import { defineIsaOccupancyTool } from './tools/isa-occupancy.ts'
 
 export const name = 'tool-ball-designer'
-export const inject = ['tools', 'systemPrompt']
-
-export interface Config {
-  /** Explicit buckyball checkout path for headless/CI profiles; the env-builder selection supplies it otherwise. */
-  repoPath?: string
-}
-
-/** Schemastery configuration for the ball-designer plugin. */
-export const Config: z<Config> = z.object({
-  // repoPath stays optional: interactive sessions resolve the checkout from
-  // the env-builder selection at tool-call time; the key is the explicit
-  // override for headless/CI profiles without env-builder.
-  repoPath: z.string().description('buckyball checkout path override for headless/CI profiles'),
-})
+export const inject = ['tools', 'systemPrompt', 'envBuilder']
 
 /** Delivery-path commands: pushing and opening/editing/readying the PR. */
 const DELIVERY_COMMAND = /\bgit\s+push\b|\bgh\s+pr\s+(create|edit|ready)\b/
@@ -79,12 +65,8 @@ function resultText(result: ToolExecutionResult): string {
  * read-only grounding/audit tools. Both registries dispose their contributions
  * with the calling fiber, so plain calls suffice here.
  * @param ctx - plugin context.
- * @param config - validated plugin configuration.
  */
-export function apply(ctx: Context, config: Config): void {
-  // The static core is composed at load: only an explicit repoPath override is
-  // embedded (the env-builder selection is runtime state that would go stale
-  // in a static section); without one the text speaks of the symbolic `$BB`.
+export function apply(ctx: Context): void {
   ctx.systemPrompt.section({
     name: 'buckyball:ball-designer',
     // Order 62: the workload band sits at 60 and chip-designer at 61, so the
@@ -92,11 +74,11 @@ export function apply(ctx: Context, config: Config): void {
     // (The verify-runner CI-session section also carries 62; the two plugins
     // target different session types and are not composed in one session.)
     order: 62,
-    text: playbookText(config.repoPath),
+    text: playbookText(),
   })
-  ctx.tools.register(defineBallIndexTool(ctx, config))
-  ctx.tools.register(defineIsaOccupancyTool(ctx, config))
-  ctx.tools.register(defineBallAuditTool(ctx, config))
+  ctx.tools.register(defineBallIndexTool(ctx))
+  ctx.tools.register(defineIsaOccupancyTool(ctx))
+  ctx.tools.register(defineBallAuditTool(ctx))
 
   ctx.on('tools/result', (exec: ToolExecution, result: ToolExecutionResult) => {
     if (!exec.agent) return
@@ -116,7 +98,7 @@ export function apply(ctx: Context, config: Config): void {
     // contract lock and the stage map.
     if (exec.name === 'buckyball_ball_index' || exec.name === 'buckyball_isa_occupancy') {
       if (result.isError) return
-      injectPrompt(hintsPromptText(tryResolveRepoPath(ctx, config) ?? '$BB'))
+      injectPrompt(hintsPromptText(resolveRepoPath(ctx, agent.id)))
       return
     }
 
@@ -129,11 +111,14 @@ export function apply(ctx: Context, config: Config): void {
         injectPrompt(auditErrorPromptText(ball ?? '<ball>', core ?? '<core>'))
         return
       }
-      const repoPath = tryResolveRepoPath(ctx, config) ?? '$BB'
-      if (/"result"\s*:\s*"ACCEPT"/.test(resultText(result))) {
+      const repoPath = resolveRepoPath(ctx, agent.id)
+      const verdict = JSON.parse(result.value as string).result
+      if (verdict === 'ACCEPT') {
         injectPrompt(auditAcceptPromptText(repoPath, ball ?? '<ball>', core ?? '<core>'))
-      } else {
+      } else if (verdict === 'REQUIRES FIX') {
         injectPrompt(auditRejectPromptText(repoPath, ball ?? '<ball>', core ?? '<core>'))
+      } else {
+        throw new Error(`unexpected buckyball_ball_audit verdict: ${verdict}`)
       }
       return
     }
@@ -155,7 +140,7 @@ export function apply(ctx: Context, config: Config): void {
       if (result.isError || !REPORT_LOOKUP.test(command)) return
       const text = resultText(result)
       if (text.includes('PRE-FAIL')) injectPrompt(manifestPreFailPromptText())
-      else if (text.includes('VERDICT: FAIL')) injectPrompt(ciFailPromptText(tryResolveRepoPath(ctx, config) ?? '$BB'))
+      else if (text.includes('VERDICT: FAIL')) injectPrompt(ciFailPromptText(resolveRepoPath(ctx, agent.id)))
       else if (text.includes('VERDICT: PASS')) injectPrompt(ciPassPromptText())
     }
   })

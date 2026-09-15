@@ -6,9 +6,9 @@ Purpose: Receive Buckyball ball design requirements from the upstream agent, and
 
 Package: `@dangosys/dsh-ball-designer`
 
-Dependencies: tools, systemPrompt
+Dependencies: tools, systemPrompt, envBuilder
 
-config.yaml: `repoPath`
+config.yaml: none. Tools use the calling session's bound env-builder environment and its unique buckyball component.
 
 ### Tools
 

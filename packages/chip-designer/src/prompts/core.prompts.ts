@@ -4,26 +4,19 @@
  * event. Everything staged (phase guidance, delivery recipe, failure
  * playbook, verification checklist) is event-triggered and lives in
  * src/prompts/.
- * @module dsh-chip-designer/prompt
+ * @module dsh-chip-designer/prompts/core
  */
 
 /**
- * Build the static core section with the deployment repository path.
- * @param repoPath - absolute path of the local buckyball checkout; undefined
- *   leaves the symbolic `$BB` token, defined inline for the agent.
+ * Build the static core section. The checkout belongs to the calling session.
  * @returns the prompt section text.
  */
-export function corePromptText(repoPath?: string): string {
-  const bb = repoPath ?? '$BB'
+export function corePromptText(): string {
+  const bb = '$BB'
   const chipsRoot = `${bb}/examples/chips`
-  // The path source must be stated whenever the concrete path is unknown.
-  const bbNote =
-    repoPath === undefined
-      ? '\n\n`$BB` = 本会话 buckyball 检出根：由 env-builder 的当前选择决定（先 `env_select` 选环境、' +
-        '`env_select_repo` 选 buckyball 仓库，`env_ensure_component` 返回检出路径；本插件的 ' +
-        '`buckyball_*` 工具自动作用于该检出）。'
-      : ''
-  return `# Buckyball 新芯片设计（chip lead）${bbNote}
+  return `# Buckyball 新芯片设计（chip lead）
+
+\`$BB\` = 本会话绑定的 env-builder 环境中唯一 buckyball 组件的检出根（\`env_ensure_component\` 返回检出路径；本插件的 \`buckyball_*\` 工具自动作用于该检出）。
 
 ## 角色与写集边界
 

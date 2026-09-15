@@ -7,7 +7,7 @@ export function defineMarkCleanTool(ctx: Context, store: EnvStore) {
   return defineTool({
     name: 'env_mark_clean',
     description:
-      'Mark an environment clean and rebindable after a clean task. Call only when sessions are detached and the env path is ready.',
+      'After filesystem cleanup succeeds, clear all environment and component session bindings together and mark the environment not running. This is the clean task’s success signal.',
     parameters: {
       env: { type: 'string', required: true, description: 'Environment id' },
     },

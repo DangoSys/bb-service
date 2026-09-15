@@ -6,10 +6,10 @@ Purpose: Review the code content of any Buckyball-related agent's PR before subm
 
 Package: `@dangosys/dsh-pr-reviewer`
 
-Dependencies: systemPrompt, tools
+Dependencies: systemPrompt, tools, envBuilder
 
-config.yaml: `repoPath`.
+config.yaml: none. Read-only repository checks use the calling session's bound env-builder environment.
 
 ### Tools
 
-None. The plugin only outputs a one-line verdict plus a findings list (each entry with `file:line` and a reason). All verification outside the diff is read-only, confined to `repoPath` (`git show` / `git ls-tree` / `grep` / `sed` / `find`).
+None. The plugin only outputs a one-line verdict plus a findings list (each entry with `file:line` and a reason). All verification outside the diff is read-only, confined to the calling session's bound checkout (`git show` / `git ls-tree` / `grep` / `sed` / `find`).

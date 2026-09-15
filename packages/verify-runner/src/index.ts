@@ -19,7 +19,7 @@
  * (`ctx.on('tools/result')` + `inbox.prepend('next-step', …)`), one situation
  * per prompt file under `src/prompts/`: hints after `buckyball_bbdev_plan`
  * succeeds, run-succeeded after a status poll reports `state == "success"`,
- * run-failed after a failed/unknown terminal state, input-rejected after a
+ * run-failed after a failed terminal state, input-rejected after a
  * plan/submit rejection, probe-evidence-missing after a probe locator/reader
  * error, the verify checklist after a `gh pr review|comment` success, and
  * post-back-failed after its failure. Status/cancel/junit tool errors (a bad
@@ -53,14 +53,12 @@ import { inputRejectedPromptText } from './prompts/1.2-input-rejected.prompts.ts
 import { probeEvidenceMissingPromptText } from './prompts/1.3-probe-evidence-missing.prompts.ts'
 import { postBackFailedPromptText } from './prompts/1.4-post-back-failed.prompts.ts'
 import { verifyPromptText } from './prompts/2-verify.prompts.ts'
-import { playbookText } from './prompt.ts'
+import { playbookText } from './prompts/core.prompts.ts'
 
 export const name = 'tool-verify-runner'
 export const inject = ['tools', 'systemPrompt']
 
 export interface Config {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
   /** Directory for bbdev task logs and registries; defaults to a tmpdir. */
   taskDir?: string
   /** bbdev executable (or stub for testing) overriding the PATH lookup. */
@@ -69,10 +67,6 @@ export interface Config {
 
 /** Schemastery configuration for the verify-runner plugin. */
 export const Config: z<Config> = z.object({
-  // `.required()`: the schemastery fork only rejects missing keys carrying
-  // meta.required, and repoPath is load-bearing — the playbook and every
-  // bbdev error path reference it, so a missing value must fail at load time.
-  repoPath: z.string().required(),
   // Optional keys carry no meta.required, so absence already accepts them;
   // optionality is expressed by the `Config` interface (fields stay
   // `undefined` at runtime and `apply` normalizes the taskDir default).
@@ -95,25 +89,6 @@ function prependPrompt(exec: ToolExecution, text: string): void {
 }
 
 /**
- * Terminal state parsed from a `buckyball_bbdev_status` result's rendered
- * content (the tool renders one text block holding a JSON string);
- * `undefined` when the content is not parseable — the honest reaction is to
- * inject nothing rather than guess a state.
- */
-function statusStateOf(result: ToolExecutionResult): string | undefined {
-  if (result.isError) return undefined
-  const text = result.content.map(block => (block.type === 'text' ? block.text : '')).join('\n')
-  try {
-    const parsed: unknown = JSON.parse(text)
-    if (typeof parsed !== 'object' || parsed === null) return undefined
-    const { state } = parsed as { state?: unknown }
-    return typeof state === 'string' ? state : undefined
-  } catch {
-    return undefined
-  }
-}
-
-/**
  * Register the static playbook core, the bbdev tools, and the event-triggered
  * prompts. Both registries dispose their contributions with the calling fiber,
  * so plain calls suffice. Config normalization (the taskDir default) happens
@@ -123,21 +98,20 @@ function statusStateOf(result: ToolExecutionResult): string | undefined {
  */
 export function apply(ctx: Context, config: Config): void {
   const toolConfig = {
-    repoPath: config.repoPath,
     taskDir: config.taskDir ?? join(tmpdir(), 'dsh-verify-runner'),
     bbdevRunner: config.bbdevRunner,
   }
   ctx.systemPrompt.section({
     name: 'buckyball:verify-runner',
     order: 62,
-    text: playbookText(config.repoPath),
+    text: playbookText(),
   })
   ctx.tools.register(defineBbdevSubmitTool(toolConfig))
   ctx.tools.register(defineBbdevStatusTool(toolConfig))
   ctx.tools.register(defineBbdevCancelTool(toolConfig))
-  ctx.tools.register(defineBbdevPlanTool(toolConfig))
-  ctx.tools.register(defineBbdevJunitReadTool(toolConfig))
-  ctx.tools.register(defineBbdevProbeLogdirTool(toolConfig))
+  ctx.tools.register(defineBbdevPlanTool())
+  ctx.tools.register(defineBbdevJunitReadTool())
+  ctx.tools.register(defineBbdevProbeLogdirTool())
   ctx.tools.register(defineBbdevProbeReadTool())
 
   ctx.on('tools/result', (exec: ToolExecution, result: ToolExecutionResult) => {
@@ -161,14 +135,18 @@ export function apply(ctx: Context, config: Config): void {
     }
 
     // [run-succeeded] after a [status poll reporting success];
-    // [run-failed] after a [status poll reporting failed/unknown].
+    // [run-failed] after a [status poll reporting failed].
     // `running` and probe-budget `cancelled` polls inject nothing: the former
     // is normal polling, the latter is expected probe truncation. A status
     // call error is a bad taskId — self-explanatory, no injection.
     if (exec.name === 'buckyball_bbdev_status') {
-      const state = statusStateOf(result)
+      if (result.isError) return
+      const { state } = JSON.parse(result.value as string)
       if (state === 'success') prependPrompt(exec, runSucceededPromptText())
-      else if (state === 'failed' || state === 'unknown') prependPrompt(exec, runFailedPromptText())
+      else if (state === 'failed') prependPrompt(exec, runFailedPromptText())
+      else if (state !== 'running' && state !== 'cancelled') {
+        throw new Error(`unexpected buckyball_bbdev_status state: ${state}`)
+      }
       return
     }
 

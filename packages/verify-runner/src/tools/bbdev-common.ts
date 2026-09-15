@@ -32,12 +32,13 @@
  */
 
 import { spawn } from 'node:child_process'
-import { accessSync, closeSync, constants, mkdirSync, openSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { open, readFile, type FileHandle } from 'node:fs/promises'
+import { closeSync, mkdirSync, openSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { open, readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { Buffer } from 'node:buffer'
 import { join } from 'node:path'
 import { constants as osConstants } from 'node:os'
+import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 
 // ── Whitelist (subset of bbdev's own WORKFLOW_COMMANDS — the full set lives
 // in the tree at `bbdev/bbdev`; this is the deliberately hardcoded subset) ──
@@ -153,7 +154,7 @@ export function isValidTaskId(taskId: string): boolean {
 // ── Task registry layout ──
 
 /** Lifecycle state of one submitted bbdev task. */
-type TaskState = 'running' | 'success' | 'failed' | 'cancelled' | 'unknown'
+type TaskState = 'running' | 'success' | 'failed' | 'cancelled'
 
 /** On-disk task metadata (`<taskId>.json`). */
 interface BbdevTaskRecord {
@@ -179,16 +180,26 @@ interface BbdevTaskRecord {
   /** Resolved executable and full argv actually spawned (audit trail). */
   executable: string
   argv: string[]
+  /** Calling session's repository checkout. */
+  repoPath: string
 }
 
 /** Config slice the bbdev tools need; `taskDir` is normalized by the plugin `apply`. */
 export interface BbdevToolConfig {
-  /** Absolute path of the local buckyball repository checkout. */
-  repoPath: string
   /** Directory for task logs and metadata. */
   taskDir: string
   /** bbdev executable (or test stub) spawned instead of the PATH lookup. */
   bbdevRunner?: string
+}
+
+export interface BbdevLaunchConfig extends BbdevToolConfig {
+  repoPath: string
+}
+
+export function repoPathOf(exec: ToolRunContext): string {
+  const repoPath = exec.agent?.session.header.cwd
+  if (repoPath === undefined) throw new Error('verify-runner: calling session has no cwd')
+  return repoPath
 }
 
 /** Absolute path of one task's log file. */
@@ -205,12 +216,14 @@ function taskRecordPath(taskDir: string, taskId: string): string {
 
 /** True when the pid exists (EPERM means "alive but not signalable"). */
 export function isPidAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false
+  if (!Number.isInteger(pid) || pid <= 0) throw new Error(`invalid bbdev process id: ${pid}`)
   try {
     process.kill(pid, 0)
     return true
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
+    if ((error as NodeJS.ErrnoException).code === 'ESRCH') return false
+    if ((error as NodeJS.ErrnoException).code === 'EPERM') return true
+    throw error
   }
 }
 
@@ -220,17 +233,13 @@ const SIGNAL_NUMBERS: Readonly<Record<string, number | undefined>> = osConstants
 /**
  * Terminal projection of a process exit — bbdev's exit code IS the task's
  * terminal state (0 = success, non-zero = failed). A signal death records
- * 128+signum. `undefined` when a terminated child reported neither code nor
- * signal, or a signal name the host cannot resolve to a number: the only
- * honest reaction is to leave the record untouched (never throw from
- * inside the `'exit'` listener — nothing catches it, and the whole dsh host
- * goes down with it).
+ * 128+signum. An exit without either code or a known signal is an error.
  */
-function terminalOf(code: number | null, signal: string | null): { exitCode: number; signal?: string } | undefined {
+function terminalOf(code: number | null, signal: string | null): { exitCode: number; signal?: string } {
   if (code !== null) return { exitCode: code }
-  if (signal === null) return undefined
+  if (signal === null) throw new Error('bbdev exited without a code or signal')
   const signum = SIGNAL_NUMBERS[signal]
-  if (signum === undefined) return undefined
+  if (signum === undefined) throw new Error(`bbdev exited with an unknown signal: ${signal}`)
   return { exitCode: 128 + signum, signal }
 }
 
@@ -242,47 +251,24 @@ export function recordState(record: BbdevTaskRecord): 'success' | 'failed' | 'ca
 
 /**
  * Lifecycle projection of one task from its record and process liveness.
- * `unknown` is honest reporting (no record, or the submitting host died
- * before the task terminated) — never a guess.
+ * A disappeared process without a terminal record is an error.
  */
-export function taskStatus(
-  record: BbdevTaskRecord | undefined,
-  taskId: string,
-  taskDir: string,
-): {
+export function taskStatus(record: BbdevTaskRecord): {
   state: TaskState
   exitCode?: number
   logPath: string
-  note?: string
 } {
-  const logPath = record?.logPath ?? taskLogPath(taskDir, taskId)
-  if (record === undefined) {
-    return {
-      state: 'unknown',
-      logPath,
-      note: `no task record at ${taskRecordPath(taskDir, taskId)} (bad taskId, or the task was never submitted to this taskDir)`,
-    }
-  }
+  const logPath = record.logPath
   if (record.exitCode !== undefined) return { state: recordState(record), exitCode: record.exitCode, logPath }
   if (isPidAlive(record.pid)) return { state: 'running', logPath }
-  return {
-    state: 'unknown',
-    logPath,
-    note: `pid ${record.pid} is gone but the record has no exit code (the submitting host probably died); inspect the log`,
-  }
+  throw new Error(`task ${record.taskId}: pid ${record.pid} is gone without a terminal record; inspect ${logPath}`)
 }
 
 /**
- * Read a task record; `undefined` when the file is missing. A corrupt record
- * is unexpected and throws.
+ * Read a task record. Missing or corrupt records throw.
  */
-export async function readTaskRecord(taskDir: string, taskId: string): Promise<BbdevTaskRecord | undefined> {
-  try {
-    return JSON.parse(await readFile(taskRecordPath(taskDir, taskId), 'utf8')) as BbdevTaskRecord
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
-    throw error
-  }
+export async function readTaskRecord(taskDir: string, taskId: string): Promise<BbdevTaskRecord> {
+  return JSON.parse(await readFile(taskRecordPath(taskDir, taskId), 'utf8')) as BbdevTaskRecord
 }
 
 /**
@@ -298,19 +284,10 @@ function publishTaskRecord(recordPath: string, record: BbdevTaskRecord): void {
 
 /**
  * Last `maxLines` lines of a log file, reading at most 256 KiB from the end
- * (bbdev task output is unbounded). `undefined` when the log does not exist:
- * a task record can outlive its output (wiped logs, moved taskDir), and the
- * status tool turns that into an honest empty tail plus a note rather than an
- * exception. Any other error is unexpected and throws.
+ * (bbdev task output is unbounded). Missing logs and other I/O errors throw.
  */
-export async function readLogTail(logPath: string, maxLines: number): Promise<string | undefined> {
-  let handle: FileHandle
-  try {
-    handle = await open(logPath, 'r')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
-    throw error
-  }
+export async function readLogTail(logPath: string, maxLines: number): Promise<string> {
+  const handle = await open(logPath, 'r')
   try {
     const { size } = await handle.stat()
     const windowBytes = 256 * 1024
@@ -332,71 +309,26 @@ export async function readLogTail(logPath: string, maxLines: number): Promise<st
 
 // ── Launch ──
 
-/** How a bbdev invocation reaches the OS: executable plus a fixed argv prefix. */
-interface BbdevLaunch {
-  /** Executable to spawn (`bbdev`, or `nix` when wrapping via the dev shell). */
-  executable: string
-  /** Fixed argv inserted before the bbdev sub-command (empty for direct runs). */
-  argvPrefix: string[]
-}
-
-/** Scan `$PATH` for an executable with the given name. */
-function findOnPath(name: string): string | undefined {
-  for (const dir of (process.env.PATH ?? '').split(':')) {
-    if (dir === '') continue
-    const candidate = join(dir, name)
-    try {
-      accessSync(candidate, constants.F_OK | constants.X_OK)
-      return candidate
-    } catch {
-      // Keep scanning.
-    }
-  }
-  return undefined
-}
-
-/**
- * Resolve how to invoke bbdev, per the spec's hard requirement (exploration
- * doc §11 "bbdev 定位"): `config.bbdevRunner` (test stubs) wins, then `bbdev`
- * on PATH, then the call is wrapped as `nix develop -c bbdev ...` — cwd is
- * `repoPath`, where the flake's shellHook enforces the environment (buckyball
- * `flake.nix:56-63`). Only when neither `bbdev` nor `nix` is reachable does it
- * throw.
- */
-function resolveBbdev(config: BbdevToolConfig): BbdevLaunch {
-  if (config.bbdevRunner !== undefined) return { executable: config.bbdevRunner, argvPrefix: [] }
-  const bbdev = findOnPath('bbdev')
-  if (bbdev !== undefined) return { executable: bbdev, argvPrefix: [] }
-  const nix = findOnPath('nix')
-  if (nix !== undefined) return { executable: nix, argvPrefix: ['develop', '-c', 'bbdev'] }
-  throw new Error(
-    `bbdev not found on PATH and no bbdevRunner configured (no \`nix\` on PATH either).` +
-      ` Run \`nix develop\` inside the buckyball repository (${config.repoPath}) so bbdev is on PATH,` +
-      ` or set the plugin config bbdevRunner to a bbdev executable.`,
-  )
-}
-
 /**
  * Spawn one whitelisted bbdev task and register it.
  *
- * Spawn shape: `spawn(executable, [...argvPrefix, command, '--' + operation,
+ * Spawn shape: `spawn(executable, [command, '--' + operation,
  * argsString], { shell: false, detached: true, cwd: repoPath })` — the
  * sub-argument string travels as ONE argv element because bbdev shlex-parses
  * it internally; for the args-free operations (`BBDEV_ARGS_FREE`) the element
- * is omitted rather than passed empty. `argvPrefix` is empty for direct runs and
- * `['develop', '-c', 'bbdev']` when the spec's nix-develop fallback wraps the
- * call. `detached: true` puts bbdev in its own session/process group (the
+ * is omitted rather than passed empty. The executable is configured explicitly
+ * or resolved as `bbdev` by the OS. `detached: true` puts bbdev in its own session/process group (the
  * cancel tool signals `-pid`); stdout+stderr share one appended log fd. The
  * child is unref'd so the plugin never holds the host event loop; the
  * `'exit'` listener writes the terminal state — bbdev's exit code IS the
  * task's terminal state.
  */
 export async function launchBbdevTask(
-  config: BbdevToolConfig,
+  config: BbdevLaunchConfig,
   request: { command: string; operation: string; args: string },
 ): Promise<{ record: BbdevTaskRecord; recordPath: string }> {
   validateBbdevRequest(request.command, request.operation, request.args)
-  const { executable, argvPrefix } = resolveBbdev(config)
+  const executable = config.bbdevRunner ?? 'bbdev'
   mkdirSync(config.taskDir, { recursive: true })
   const taskId = randomUUID()
   const logPath = taskLogPath(config.taskDir, taskId)
@@ -405,7 +337,7 @@ export async function launchBbdevTask(
   // One fd for stdout and stderr: their writes interleave in file order.
   const logFd = openSync(logPath, 'a')
   const argsFree = isArgsFreeOperation(request.command, request.operation)
-  const argv = [...argvPrefix, request.command, `--${request.operation}`]
+  const argv = [request.command, `--${request.operation}`]
   if (!argsFree) argv.push(request.args)
   const child = spawn(executable, argv, {
     cwd: config.repoPath,
@@ -415,14 +347,15 @@ export async function launchBbdevTask(
   })
 
   // Node reports spawn failures (ENOENT) asynchronously — surface them here.
-  const failure = await new Promise<Error | undefined>(resolve => {
-    child.once('spawn', () => resolve(undefined))
-    child.once('error', error => resolve(error))
-  })
-  if (failure !== undefined || child.pid === undefined) {
+  try {
+    await new Promise<void>((resolve, reject) => {
+      child.once('spawn', resolve)
+      child.once('error', reject)
+    })
+  } catch (error) {
     closeSync(logFd)
     unlinkSync(logPath)
-    throw new Error(`could not spawn bbdev executable "${executable}" (${failure?.message ?? 'no pid'})`)
+    throw error
   }
 
   const record: BbdevTaskRecord = {
@@ -430,20 +363,18 @@ export async function launchBbdevTask(
     command: request.command,
     operation: request.operation,
     args: request.args,
-    pid: child.pid,
+    pid: child.pid!,
     startedAt: new Date().toISOString(),
     logPath,
     executable,
     argv,
+    repoPath: config.repoPath,
   }
   publishTaskRecord(recordPath, record)
 
-  // The ONLY terminal-state writer: bbdev's exit code is the task's state. A
-  // neither-code-nor-signal death writes nothing at all, which `taskStatus`
-  // then reports honestly as `unknown`.
+  // The ONLY terminal-state writer: bbdev's exit code is the task's state.
   child.once('exit', (code, signal) => {
     const terminal = terminalOf(code, signal)
-    if (terminal === undefined) return
     const done = { ...record, ...terminal, finishedAt: new Date().toISOString() }
     publishTaskRecord(recordPath, done)
   })

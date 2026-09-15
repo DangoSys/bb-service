@@ -20,7 +20,7 @@
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { isValidTaskId, type BbdevToolConfig } from './bbdev-common.ts'
+import { isValidTaskId, repoPathOf } from './bbdev-common.ts'
 
 /** Escape regex metacharacters in a model-supplied, id-validated segment. */
 function escapeRegExp(text: string): string {
@@ -40,7 +40,7 @@ function describe(candidate: LogDirCandidate): string {
 }
 
 /** Build the `buckyball_bbdev_probe_logdir` tool definition. */
-export function defineBbdevProbeLogdirTool(config: BbdevToolConfig) {
+export function defineBbdevProbeLogdirTool() {
   return defineTool({
     name: 'buckyball_bbdev_probe_logdir',
     description:
@@ -87,7 +87,7 @@ export function defineBbdevProbeLogdirTool(config: BbdevToolConfig) {
       // The glob `*-<chip>-*-bemu-<stem>` anchored at both ends; `*` may match
       // empty, exactly as the shell glob in the plan notes does.
       const pattern = new RegExp(`^.*-${escapeRegExp(args.chip)}-.*-bemu-${escapeRegExp(args.stem)}$`)
-      const logRoot = join(config.repoPath, 'log')
+      const logRoot = join(repoPathOf(exec), 'log')
       let names: string[]
       try {
         names = readdirSync(logRoot)

@@ -8,7 +8,7 @@
 
 依赖：tools
 
-config.yaml：可选 `root`（仓库根目录，默认取本包所在仓库根）、`script`（相对 `root` 的安装脚本，默认 `tools/scripts/install-all.sh`）、`logDir`（`root` 下的日志目录，默认 `.dsh`）、`enabled`（默认 `true`）。
+config.yaml：可选 `root`（仓库根目录，默认取本包所在仓库根）、`script`（相对 `root` 的安装脚本，默认 `tools/scripts/install-all.sh`）、`logDir`（`root` 下的日志目录，默认 `.dsh`）、`enabled`（默认 `true`）、`restart`（更新成功后重启 host，默认 `true`）。
 
 ### 可调用 Tools
 

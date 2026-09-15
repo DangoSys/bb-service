@@ -22,7 +22,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { BbdevToolConfig } from './bbdev-common.ts'
+import { repoPathOf } from './bbdev-common.ts'
 interface JunitSuite {
   name: string
   tests: number
@@ -73,7 +73,7 @@ function collectJunitFiles(dir: string, depth = 0): string[] {
 }
 
 /** Build the `buckyball_bbdev_junit_read` tool definition. */
-export function defineBbdevJunitReadTool(config: BbdevToolConfig) {
+export function defineBbdevJunitReadTool() {
   return defineTool({
     name: 'buckyball_bbdev_junit_read',
     description:
@@ -91,10 +91,11 @@ export function defineBbdevJunitReadTool(config: BbdevToolConfig) {
     },
     async execute(args, exec) {
       exec.signal.throwIfAborted()
+      const repoPath = repoPathOf(exec)
       const roots = [
-        join(config.repoPath, 'examples/chips', args.chip, 'configs/generated/bemu/target/nextest'),
-        join(config.repoPath, 'bebop/target/nextest'),
-        join(config.repoPath, 'bebop/target', args.chip, 'nextest'),
+        join(repoPath, 'examples/chips', args.chip, 'configs/generated/bemu/target/nextest'),
+        join(repoPath, 'bebop/target/nextest'),
+        join(repoPath, 'bebop/target', args.chip, 'nextest'),
       ]
       const files = roots.flatMap(rootDir => collectJunitFiles(rootDir))
       const suites: JunitSuite[] = []

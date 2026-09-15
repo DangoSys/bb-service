@@ -16,7 +16,7 @@ import { defineStatusTool } from './tools/api/status.ts'
 export { Config } from './config.ts'
 export { InstallRunner } from './service/runner.ts'
 export type { RunPhase, RunState, RunnerOptions } from './service/runner.ts'
-export { readTailFile, tailText } from './tools/libs/tail.ts'
+export { readTailFile } from './tools/libs/tail.ts'
 
 // lib/index.js lives at packages/self-update/lib/, so ../../.. is the repo root.
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -46,9 +46,9 @@ export default class SelfUpdate extends Service {
       restart: config.restart,
     })
 
-    ctx.tools.register(defineStartTool(this.runner, config.enabled !== false))
+    ctx.tools.register(defineStartTool(this.runner, config.enabled))
     ctx.tools.register(defineStatusTool(this.runner))
 
-    ctx.on('dispose', () => this.runner.kill())
+    ctx.effect(() => () => this.runner.kill(), 'self-update: runner')
   }
 }

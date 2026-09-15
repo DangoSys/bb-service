@@ -9,28 +9,27 @@
  * Everything event-reachable moved to `src/prompts/`, one situation per file:
  * execution guidance to 0-hints (after `buckyball_bbdev_plan`), green-run
  * handling to 1.0-run-succeeded (after a `state == "success"` status), and the
- * failure experiences split by situation — 1.1-run-failed (failed/unknown
+ * failure experiences split by situation — 1.1-run-failed (failed
  * terminal state), 1.2-input-rejected (plan/submit rejection),
  * 1.3-probe-evidence-missing (probe locator/reader error),
  * 1.4-post-back-failed (gh post-back failure). The post-back checklist is
  * 2-verify (after a successful `gh pr review|comment`).
- * @module dsh-verify-runner/prompt
+ * @module dsh-verify-runner/prompts/core
  */
 
 /**
  * Build the static core of the verification playbook with the deployment
- * repository path.
- * @param repoPath - absolute path of the local buckyball checkout.
+ * repository path. The calling Session cwd is the checkout.
  * @returns the prompt section text.
  */
-export function playbookText(repoPath: string): string {
+export function playbookText(): string {
   return `# Buckyball PR 验证（CI 验证 agent）
 
 你是 CI 触发的独立 headless dsh 会话里的验证 agent。任务 prompt 携带：PR 号、PR 上下文
 JSON（title/body/files/comments/reviews）、验证层级 \`layer: merge|complete\`，以及 CI 确定性判定块
 （\`[stage]\` / \`[manifest]\` / \`[binding]\` / \`[slices-gate]\` / \`[perf-gate]\` 五段，由确定性脚本生成）。
 职责链：消费判定块 → 用 \`buckyball_bbdev_plan\` 生成命令序列 → 三件套执行并解读 → 把结构化结论回贴到 PR。
-仓库位于 ${repoPath}（下称 $BB）。全程对 $BB 只读：不改任何文件，不触碰仓库外的产物。
+调用会话的 cwd 是 buckyball 检出根（下称 $BB）。全程对 $BB 只读：不改任何文件，不触碰仓库外的产物。
 
 ## CI 判定块消费（硬约束）
 

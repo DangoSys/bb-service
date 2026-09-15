@@ -20,4 +20,5 @@ config.yaml：`org`（github-bot 的 org 键）、`repo`（owner/name）、可�
 
 ### 维护的 Service 状态
 
-- `store`：当前会话已记录工具调用的内存 `ObserverStore`。
+- `stores`：会话 ID → 内存 `ObserverStore`；上报成功只清除该报告包含的工具调用记录。
+- `reporting`：正在上报的会话 ID；同一会话并发上报直接抛错。

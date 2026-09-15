@@ -20,8 +20,7 @@
   方案 A 的网页操作必须由有 org/repo admin 的账号完成**（或先给该账号提权）。
   本地分支 `feat/chip-designer-plugin` 领先 origin 2 个提交 —— 远程 clone 拿不到
   当前工作区状态，这正是工作流改用本机路径 staging 的原因。
-- bbdev 不在宿主 PATH（插件按三级解析回退 `nix develop -c bbdev`，cwd=repoPath，
-  已验证可用）；`nix` 在 `/nix/var/nix/profiles/default/bin`，
+- bbdev 必须由 runner 环境放到 PATH；插件直接执行它，不解析或包装执行环境。`nix` 在 `/nix/var/nix/profiles/default/bin`，
   `pnpm`/`node` 在 `/home/ROXY/.local/bin` —— runner service 的 PATH 通常很小，
   工作流里已有 Fix PATH 步骤兜底（见 §3.6 排障）。
 
@@ -183,7 +182,7 @@ Actions 页对 `bb-verify` 手动 dispatch（输入一个真实 PR 号）跑一�
 工作流第一步已通过 `$GITHUB_PATH` 追加
 `/nix/var/nix/profiles/default/bin` 与 `/home/ROXY/.local/bin`；若仍失败，检查
 这两个路径在本机是否仍有效，或改用 `sudo systemctl edit` 给服务加 `Environment=`
-/`PATH`。`bbdev` 本身无需上 PATH（插件自动走 `nix develop -c bbdev`，cwd=repoPath）。
+/`PATH`。`bbdev` 也必须在 PATH；插件以调用会话的 cwd 为 buckyball 检出根直接执行。
 
 ## 4. 安全纪律
 

@@ -13,7 +13,6 @@ import { PATH } from './constants.ts'
 import { failExpPromptText } from './prompts/1.1-fail-exp.prompts.js'
 import { hintsPromptText } from './prompts/0-hints.prompts.js'
 import { verifyPromptText } from './prompts/2-verify.prompts.js'
-import { cleanPromptText } from './prompts/3-clean.prompts.js'
 import { assertGithubRepo } from './service/github.ts'
 import { EnvStore } from './service/store.ts'
 import { defineAttachSessionTool } from './tools/api/attach-session.ts'
@@ -87,6 +86,7 @@ export default class EnvBuilder extends Service {
       if (exec.name === 'bash') {
         const { command } = exec.arguments as { command: string }
         if (!/\bgit\s+clone\s+/.test(command)) return
+        if (!this.store.list().some(env => env.sessionIds.includes(exec.agent!.id))) return
         exec.agent.inbox.prepend(
           'next-step',
           createUserMessage({
@@ -103,7 +103,7 @@ export default class EnvBuilder extends Service {
       exec.agent.inbox.prepend(
         'next-step',
         createUserMessage({
-          content: [{ type: 'text', text: verifyPromptText(env, repo) }],
+          content: [{ type: 'text', text: verifyPromptText(env, repo, exec.agent.id) }],
           source: { kind: 'plugin', plugin: 'env-builder' },
         }),
       )

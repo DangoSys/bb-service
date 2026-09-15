@@ -47,7 +47,7 @@ import { isDirectory, isFile, isSafeSegmentName, readTextFile, resolveWithin } f
 import { parseToml, tomlArray, tomlNumber, tomlString, tomlTable, type TomlTable } from './toml-mini.ts'
 import { parseBalldomainRegistry, parseBankGeometry, type BankGeometry, type BallEntry } from './core-ball-index.ts'
 import { walkDesignChain } from './design-chain.ts'
-import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
+import { resolveRepoPath } from '../repo-path.ts'
 
 /** One audit check outcome. */
 interface AuditCheck {
@@ -837,7 +837,7 @@ function validateCapacityArgument(capacity: unknown): CapacityBlock[] {
 }
 
 /** Build the `buckyball_chip_audit` tool definition. */
-export function defineChipAuditTool(ctx: Context, config: RepoPathConfig) {
+export function defineChipAuditTool(ctx: Context) {
   return defineTool({
     name: 'buckyball_chip_audit',
     description:
@@ -891,7 +891,7 @@ export function defineChipAuditTool(ctx: Context, config: RepoPathConfig) {
       // confine the composed chip directory inside the repository root.
       if (!isSafeSegmentName(args.chip)) throw new Error(`invalid chip directory name: ${args.chip}`)
       const capacity = args.capacity === undefined ? [] : validateCapacityArgument(args.capacity)
-      const repo = resolve(resolveRepoPath(ctx, config))
+      const repo = resolve(resolveRepoPath(ctx, exec.agent!.id))
       const report = await runAudit(repo, args.chip, capacity)
       exec.signal.throwIfAborted()
       return JSON.stringify(report, null, 2)

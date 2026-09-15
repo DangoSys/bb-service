@@ -13,12 +13,14 @@ import {
   isValidTaskId,
   launchBbdevTask,
   readTaskRecord,
+  repoPathOf,
   type BbdevToolConfig,
 } from './bbdev-common.ts'
 
 /** The `--chip <c>` argument of an args string; `undefined` when absent. */
 function chipOfArgs(args: string): string | undefined {
-  return args.match(/--chip[ =](\S+)/)?.[1]
+  const match = [...args.matchAll(/(?:^|\s)--chip(?:=|\s+)(?:"([^"]+)"|'([^']+)'|(\S+))/g)].at(-1)
+  return match ? (match[1] ?? match[2] ?? match[3]) : undefined
 }
 
 /**
@@ -27,9 +29,7 @@ function chipOfArgs(args: string): string | undefined {
  * new request and throws with the conflicting taskId — the playbook's
  * serial-submission rule is a hard constraint, not advice.
  */
-async function assertNoSameChipRunning(config: BbdevToolConfig, args: string): Promise<void> {
-  const chip = chipOfArgs(args)
-  if (chip === undefined) return
+async function assertNoSameChipRunning(config: BbdevToolConfig, repoPath: string, chip: string): Promise<void> {
   let entries: string[]
   try {
     entries = readdirSync(config.taskDir)
@@ -42,18 +42,20 @@ async function assertNoSameChipRunning(config: BbdevToolConfig, args: string): P
     const taskId = entry.slice(0, -'.json'.length)
     if (!isValidTaskId(taskId)) continue
     const record = await readTaskRecord(config.taskDir, taskId)
-    if (record === undefined || record.exitCode !== undefined) continue
-    if (chipOfArgs(record.args) === chip && isPidAlive(record.pid)) {
-      throw new Error(
-        `chip "${chip}" already has a running bbdev task (${record.taskId}, pid ${record.pid})` +
-          ' — same-chip submissions are serial: poll it to a terminal state first',
-      )
+    if (record.repoPath !== repoPath || record.exitCode !== undefined || chipOfArgs(record.args) !== chip) continue
+    if (!isPidAlive(record.pid)) {
+      throw new Error(`task ${record.taskId} for chip "${chip}" has no terminal record; inspect ${record.logPath}`)
     }
+    throw new Error(
+      `chip "${chip}" already has a running bbdev task (${record.taskId}, pid ${record.pid})` +
+        ' — same-chip submissions are serial: poll it to a terminal state first',
+    )
   }
 }
 
 /** Build the `buckyball_bbdev_submit` tool definition. */
 export function defineBbdevSubmitTool(config: BbdevToolConfig) {
+  const submitting = new Set<string>()
   return defineTool({
     name: 'buckyball_bbdev_submit',
     description:
@@ -94,26 +96,42 @@ export function defineBbdevSubmitTool(config: BbdevToolConfig) {
       // the detached task, and aborting here would orphan it (no taskId ever
       // returned).
       exec.signal.throwIfAborted()
-      await assertNoSameChipRunning(config, args.args ?? '')
-      const { record, recordPath } = await launchBbdevTask(config, {
-        command: args.command,
-        operation: args.operation,
-        args: args.args ?? '',
-      })
-      return JSON.stringify(
-        {
-          taskId: record.taskId,
-          logPath: record.logPath,
-          pid: record.pid,
-          command: record.command,
-          operation: record.operation,
-          args: record.args,
-          startedAt: record.startedAt,
-          recordPath,
-        },
-        null,
-        2,
-      )
+      const subArgs = args.args ?? ''
+      const repoPath = repoPathOf(exec)
+      const chip = chipOfArgs(subArgs)
+      const submission = chip === undefined ? undefined : `${repoPath}\0${chip}`
+      if (submission !== undefined && submitting.has(submission)) {
+        throw new Error(`chip "${chip}" already has a submission in progress`)
+      }
+      if (submission !== undefined) submitting.add(submission)
+      try {
+        if (chip !== undefined) await assertNoSameChipRunning(config, repoPath, chip)
+        exec.signal.throwIfAborted()
+        const { record, recordPath } = await launchBbdevTask(
+          { ...config, repoPath },
+          {
+            command: args.command,
+            operation: args.operation,
+            args: subArgs,
+          },
+        )
+        return JSON.stringify(
+          {
+            taskId: record.taskId,
+            logPath: record.logPath,
+            pid: record.pid,
+            command: record.command,
+            operation: record.operation,
+            args: record.args,
+            startedAt: record.startedAt,
+            recordPath,
+          },
+          null,
+          2,
+        )
+      } finally {
+        if (submission !== undefined) submitting.delete(submission)
+      }
     },
   })
 }

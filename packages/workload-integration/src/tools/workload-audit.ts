@@ -10,7 +10,7 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
+import { resolveRepoPath } from '../repo-path.ts'
 
 function isWithin(parent: string, child: string): boolean {
   const path = relative(parent, child)
@@ -49,7 +49,7 @@ const REQUIRED_FILE_KINDS: { label: string; test: (name: string) => boolean }[] 
 ]
 
 /** Build the `buckyball_workload_audit` tool definition. */
-export function defineWorkloadAuditTool(ctx: Context, config: RepoPathConfig) {
+export function defineWorkloadAuditTool(ctx: Context) {
   return defineTool({
     name: 'buckyball_workload_audit',
     description:
@@ -86,7 +86,10 @@ export function defineWorkloadAuditTool(ctx: Context, config: RepoPathConfig) {
         throw new Error(`invalid model directory name: ${args.model}`)
       if (args.reproduceCommand.trim() === '') throw new Error('reproduceCommand must not be empty')
 
-      const modelsRoot = join(resolveRepoPath(ctx, config), 'bb-tests/workloads/src/ModelTest/e2e/models/models')
+      const modelsRoot = join(
+        resolveRepoPath(ctx, exec.agent!.id),
+        'bb-tests/workloads/src/ModelTest/e2e/models/models',
+      )
       const modelDir = join(modelsRoot, args.model)
       const lines = [`# Buckyball workload audit: ${args.model}`]
       const failures: string[] = []
@@ -99,8 +102,6 @@ export function defineWorkloadAuditTool(ctx: Context, config: RepoPathConfig) {
           .sort()
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-      }
-      if (topFiles.length === 0) {
         return `${lines.join('\n')}\n\nresult: REQUIRES FIX\n- missing workload directory: ${modelDir}`
       }
 
@@ -115,23 +116,16 @@ export function defineWorkloadAuditTool(ctx: Context, config: RepoPathConfig) {
       lines.push('', '## Expected-value source')
       // The expectation must live inside the model directory: one that lands
       // anywhere under bb-tests is not this workload's expectation.
-      let expectedRel = ''
+      const expectedPath = resolveInside(modelDir, modelDir, args.expectedSource, 'expectedSource')
+      const expectedRel = relative(modelDir, expectedPath).split(sep).join('/')
+      let present = false
       try {
-        const expectedPath = resolveInside(modelDir, modelDir, args.expectedSource, 'expectedSource')
-        expectedRel = relative(modelDir, expectedPath).split(sep).join('/')
-        let present = false
-        try {
-          await stat(expectedPath)
-          present = true
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-        }
-        lines.push(`- ${args.model}/${expectedRel}: ${present ? 'present' : 'missing'}`)
-        if (!present) failures.push(`expected-value source is missing: ${join(args.model, expectedRel)}`)
+        present = (await stat(expectedPath)).isFile()
       } catch (error) {
-        lines.push(`- rejected: ${(error as Error).message}`)
-        failures.push((error as Error).message)
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       }
+      lines.push(`- ${args.model}/${expectedRel}: ${present ? 'present' : 'missing file'}`)
+      if (!present) failures.push(`expected-value source is not a file: ${join(args.model, expectedRel)}`)
 
       lines.push('', '## HANDOFF.md')
       const handoffPath = join(modelDir, 'HANDOFF.md')

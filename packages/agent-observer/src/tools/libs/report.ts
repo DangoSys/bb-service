@@ -16,13 +16,7 @@ const RESULT_LIMIT = 400
 
 export function summarizeArgs(args: unknown): string {
   if (args === undefined || args === null) return ''
-  let text: string
-  try {
-    text = JSON.stringify(args)
-  } catch {
-    text = String(args)
-  }
-  return truncate(text, ARGS_LIMIT)
+  return truncate(JSON.stringify(args), ARGS_LIMIT)
 }
 
 export function summarizeResult(result: { content: ContentBlock[] }): string {

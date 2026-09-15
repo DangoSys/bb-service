@@ -21,9 +21,8 @@
 #   - /home/ROXY/code/bb_work/harness — 新基线（packages/ monorepo，pr/bb-plugin-suite）；workflow 从该路径把
 #     verify-runner 复制进 runner.temp 再构建（本机分支领先 origin，git clone 远程
 #     拿不到当前工作区状态，故不用远程 clone）。
-#   - bbdev 不在宿主 PATH 上：verify-runner 按三级解析回退 `nix develop -c
-#     bbdev`（cwd=repoPath=持久化根），只需 nix/gh/pnpm/node 可达 —— runner
-#     service 的 PATH 很小，由 Fix PATH 步骤补齐。
+#   - bbdev 必须在宿主 PATH 上；verify-runner 以调用会话 cwd（持久化根）直接执行。
+#     runner service 的 PATH 很小，由 Fix PATH 步骤补齐。
 #   - 安全纪律：全文件无任何明文 key。LLM key 只经 repo secret DEEPSEEK_API_KEY
 #     注入（Run verify-runner 步骤 env）；provider 配置用 apiKeyEnv 引用同名环境
 #     变量（见 ci/settings.ci.yaml）。
@@ -441,13 +440,11 @@ jobs:
           cd /home/ROXY/code/deepseek-harness
           pnpm dsh plugin --profile headless add "$DSH_PLUGIN_DIR/verify-runner"
 
-      - name: Write plugin config (repoPath = the persistent buckyball root)
+      - name: Write plugin config
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }} # 只写进 fresh DSH_HOME 的 cordis.patch.yml，绝不回显
         run: |
           mkdir -p "$DSH_HOME/profiles/headless"
-          # repoPath 指向持久化根（已 prepare 到 PR head 并完成 provision）——
-          # verify-runner 的 bbdev 三件套都以它为 cwd 解析（nix develop -c bbdev）。
           # tool-workload-integration 行是 config-only 凭证通道的预接线：插件只读
           # config 的 hfToken（不再读 HF_TOKEN env），token 经本步 env 从 secret 写入；
           # 该插件当前未在 CI stage（verify-runner 会话全程 HF_HUB_OFFLINE=1 + 预置缓存），
@@ -456,11 +453,9 @@ jobs:
           cat > "$DSH_HOME/profiles/headless/cordis.patch.yml" <<EOF
           - id: tool-verify-runner
             config:
-              repoPath: $BB_VERIFY_ROOT
               taskDir:  $RUNNER_TEMP/verify-tasks
           - id: tool-workload-integration
             config:
-              repoPath: $BB_VERIFY_ROOT
               hfToken: "$HF_TOKEN"
           EOF
 
@@ -484,7 +479,7 @@ jobs:
           VERIFY_STDOUT: ${{ runner.temp }}/verify-stdout.log
           VERIFY_STDERR: ${{ runner.temp }}/verify-stderr.log
         run: |
-          cd /home/ROXY/code/deepseek-harness
+          cd "$BB_VERIFY_ROOT"
           # 2026-09-06：HF 网络路径在 CI 必死——harness http-proxy policy
           # （packages/util/http-proxy/src/policy.ts:321 withLoopback）给下游子进程
           # 重写 no_proxy 并追加带方括号的 `[::1]`，httpx 0.28.1 解析它即崩
@@ -495,9 +490,11 @@ jobs:
           # 后果语义：模型未预置时报 OfflineModeIsEnabled（确定性失败），不会走网络。
           export HF_HUB_OFFLINE=1
           # dsh headless 的进程退出码只反映会话是否正常完成（completed → 0），
-          # 不反映 PASS/FAIL（src/prompt.ts 约定）；结论由最终回答的 VERDICT 行表达。
+          # 不反映 PASS/FAIL（src/prompts/core.prompts.ts 约定）；结论由最终回答的 VERDICT 行表达。
           set +e
-          pnpm dsh --profile headless "$(cat "$GITHUB_WORKSPACE/task-prompt.md")" \
+          node --import /home/ROXY/code/deepseek-harness/node_modules/tsx/dist/esm/index.mjs \
+            /home/ROXY/code/deepseek-harness/apps/cli/src/bin.ts \
+            --profile headless "$(cat "$GITHUB_WORKSPACE/task-prompt.md")" \
             > "$VERIFY_STDOUT" 2> "$VERIFY_STDERR"
           DSH_RC=$?
           set -euo pipefail

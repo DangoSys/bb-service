@@ -6,9 +6,9 @@ Purpose: Given a HuggingFace model link, build an initial model-adaptation workl
 
 Package: `@dangosys/dsh-workload-integration`
 
-Dependencies: tools
+Dependencies: tools, envBuilder
 
-config.yaml: `repoPath` (required; absolute path of the local Buckyball checkout — the repository tools are path-confined inside it), `fetchTimeoutMs` (default `30000`; timeout in milliseconds for `buckyball_model_info` fetching the Hub API), optional `hfToken` (HuggingFace read token for gated/private models; wins over the `HF_TOKEN` env var when non-empty), optional `hfEndpoint` (HuggingFace API base URL; wins over the `HF_ENDPOINT` env var when non-empty).
+config.yaml: `fetchTimeoutMs` (default `30000`; timeout in milliseconds for `buckyball_model_info` fetching the Hub API), optional `hfToken` (HuggingFace read token for gated/private models), optional `hfEndpoint` (HuggingFace API base URL, default `https://huggingface.co`). Repository tools use the calling session's bound env-builder environment. Token and endpoint are read only from config.
 
 ### Tools
 
@@ -18,4 +18,4 @@ config.yaml: `repoPath` (required; absolute path of the local Buckyball checkout
 
 3. buckyball_workload_audit: `{ model, expectedSource, reproduceCommand }`. Read-only final checks on an initial-adaptation workload — the four required files in the model dir, expected values sourced inside that dir, and a `HANDOFF.md` carrying the five required sections plus the reproduce command; delivery requires `ACCEPT`.
 
-`buckyball_model_info` is the plugin's only network egress: HTTPS to `HF_ENDPOINT` (default `https://huggingface.co`) through the standard proxy env vars (`HTTPS_PROXY` / `ALL_PROXY` / `NO_PROXY`), with `HF_TOKEN` sent only as an `Authorization` header to that endpoint. This stage writes only `e2e/models/models/<X>/` plus the two CMake registration points; chip-side binding (`MODEL_LAYOUT`, `archs/buckyball/<chip>/<Layout>/`, `build.py::_MODELS`) and execution commands (`bbdev` build / sim / batch) belong to the other plugins of this family.
+`buckyball_model_info` is the plugin's only network egress: HTTPS to `hfEndpoint` (default `https://huggingface.co`) through the proxy env vars (`HTTPS_PROXY` / `ALL_PROXY`), with `hfToken` sent only as an `Authorization` header to that endpoint. Each call releases its connection dispatcher after completion or failure. This stage writes only `e2e/models/models/<X>/` plus the two CMake registration points; chip-side binding (`MODEL_LAYOUT`, `archs/buckyball/<chip>/<Layout>/`, `build.py::_MODELS`) and execution commands (`bbdev` build / sim / batch) belong to the other plugins of this family.

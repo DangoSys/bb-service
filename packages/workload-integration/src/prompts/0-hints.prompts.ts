@@ -1,13 +1,13 @@
 /**
  * Hints prompt: success-path guidance for the initial, chip-agnostic
  * ModelTest e2e stage. Injected after a successful grounding tool call
- * (`buckyball_model_info` / `buckyball_existing_models_index`).
+ * (`buckyball_existing_models_index`).
  * @module dsh-workload-integration/prompts/hints
  */
 
 /**
  * Build the hints prompt with the deployment repository path.
- * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
+ * @param repoPath - resolved absolute path of the buckyball checkout.
  * @returns the prompt text.
  */
 export function hintsPromptText(repoPath: string): string {

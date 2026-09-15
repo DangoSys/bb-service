@@ -12,6 +12,9 @@ export function defineSetComponentStatusTool(store: EnvStore) {
       status: { type: 'string', required: true, description: 'ready | modified | installing' },
     },
     output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
-    execute: async args => JSON.stringify(store.setComponentStatus(args.env, args.repo, args.status)),
+    execute: async args => {
+      store.setComponentStatus(args.env, args.repo, args.status)
+      return `set ${args.repo} in ${args.env} to ${args.status}`
+    },
   })
 }

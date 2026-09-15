@@ -54,9 +54,56 @@ describe('InstallRunner', () => {
     await withScript('sleep 1', async (dir, script, log) => {
       const runner = new InstallRunner({ script, cwd: dir, logPath: log, restart: false })
       runner.start()
-      expect(runner.start()).toBeUndefined()
+      expect(() => runner.start()).toThrow('self-update already running')
       const state = await waitFor(runner)
       expect(state.phase).toBe('ok')
     })
+  })
+  it('creates the log before returning and preserves all output across completed runs', async () => {
+    await withScript(
+      'for ((i=0; i<2000; i++)); do echo output-$i; echo error-$i >&2; done',
+      async (dir, script, log) => {
+        const runner = new InstallRunner({ script, cwd: dir, logPath: log, restart: false })
+        runner.start()
+        expect(() => readFileSync(log, 'utf8')).not.toThrow()
+        expect((await waitFor(runner)).phase).toBe('ok')
+        expect(readFileSync(log, 'utf8').split('\n')).toHaveLength(4001)
+        expect(readFileSync(log, 'utf8')).toContain('error-1999\n')
+
+        writeFileSync(script, 'echo next-run\n')
+        runner.start()
+        expect((await waitFor(runner)).phase).toBe('ok')
+        expect(readFileSync(log, 'utf8')).toBe('next-run\n')
+      },
+    )
+  })
+
+  it('records spawn errors as failed and allows a later run', async () => {
+    await withScript('echo unused', async (dir, script, log) => {
+      const runner = new InstallRunner({ script, cwd: join(dir, 'missing'), logPath: log, restart: false })
+      runner.start()
+      const state = await waitFor(runner)
+      expect(state.phase).toBe('failed')
+      expect(state.error).toContain('ENOENT')
+      runner.start()
+      expect((await waitFor(runner)).phase).toBe('failed')
+    })
+  })
+
+  it('stops the install process and its child commands', async () => {
+    await withScript(
+      `bash -c 'trap "echo child-stopped; exit" TERM; echo child-ready; while :; do sleep 10; done' &\nwait`,
+      async (dir, script, log) => {
+        const runner = new InstallRunner({ script, cwd: dir, logPath: log, restart: false })
+        runner.start()
+        try {
+          await expect.poll(() => readFileSync(log, 'utf8')).toContain('child-ready')
+        } finally {
+          runner.kill()
+        }
+        expect((await waitFor(runner)).phase).toBe('failed')
+        await expect.poll(() => readFileSync(log, 'utf8')).toContain('child-stopped')
+      },
+    )
   })
 })

@@ -11,6 +11,9 @@ export function defineDetachSessionTool(store: EnvStore) {
       sessionId: { type: 'string', required: true, description: 'Session id' },
     },
     output: { schema: { type: 'string' }, render: (_a, v) => text(v) },
-    execute: async args => JSON.stringify(store.detachSession(args.env, args.sessionId)),
+    execute: async args => {
+      store.detachSession(args.env, args.sessionId)
+      return `detached session ${args.sessionId} from ${args.env}`
+    },
   })
 }

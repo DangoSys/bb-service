@@ -22,23 +22,23 @@
 
 5. env_select：选择当前活动环境。
 
-6. env_select_repo：在已选环境中选择活动仓库。
+6. env_select_repo：选择环境及其活动仓库。
 
-7. env_ensure_component：确认已选仓库组件已克隆，返回本地路径。
+7. env_ensure_component：确认调用会话所属环境中的指定仓库组件已克隆，返回本地路径。
 
 8. env_bind_component_session：绑定 session 到组件。
 
 9. env_attach_session / env_detach_session：环境 session 树挂载 / 卸载。
 
-10. env_rename：重命名环境 id。
+10. env_rename：解除全部 session 绑定后重命名环境 id。
 
 11. env_set_running：设置 Live 运行态。
 
 12. env_reset：对所有组件 git reset --hard && git clean -fd。
 
-13. env_delete：删除环境目录与 manifest 条目。
+13. env_delete：解除全部 session 绑定后删除环境目录与 manifest 条目。
 
-Singularity 模式下的环境创建由 `@dangosys/dsh-singularity-agent` 的 `env_create` 负责。
+Singularity 模式下的环境创建由 `@dangosys/dsh-singularity-graphs` 负责（Singularity → New graph）。
 
 ### 注册的 Web API：
 
@@ -48,7 +48,7 @@ Singularity 模式下的环境创建由 `@dangosys/dsh-singularity-agent` 的 `e
 
 2. GET `/selected`：当前选中环境与仓库。
 
-3. POST `/selected-repo`：选择仓库（body: `{ repo }`）。
+3. POST `/selected-repo`：选择环境及仓库（body: `{ env, repo }`）。
 
 4. DELETE `/environments/:id`：删除环境。
 

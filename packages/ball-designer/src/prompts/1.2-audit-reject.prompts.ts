@@ -8,7 +8,7 @@
 
 /**
  * Build the audit-reject experience prompt.
- * @param repoPath - resolved absolute path of the buckyball checkout, or the symbolic `$BB` token when unresolved.
+ * @param repoPath - resolved absolute path of the buckyball checkout.
  * @param ball - ball directory name under `examples/balls/`.
  * @param core - target core directory name under `examples/cores/`.
  * @returns the experience text.

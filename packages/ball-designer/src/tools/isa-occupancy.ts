@@ -59,7 +59,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { isDirectory, listDirectory, readTextFile } from './fs-util.ts'
 import { listBalldomainRegistries } from './ball-index.ts'
-import { resolveRepoPath, type RepoPathConfig } from '../repo-path.ts'
+import { resolveRepoPath } from '../repo-path.ts'
 
 /**
  * One isa macro file: a base `.c` under `bb-tests/workloads/lib/bbhw/isa/` or
@@ -286,7 +286,7 @@ async function listRegistryClaims(repo: string): Promise<ClaimedRegistry[]> {
 }
 
 /** Build the `buckyball_isa_occupancy` tool definition. */
-export function defineIsaOccupancyTool(ctx: Context, config: RepoPathConfig) {
+export function defineIsaOccupancyTool(ctx: Context) {
   return defineTool({
     name: 'buckyball_isa_occupancy',
     description:
@@ -306,8 +306,8 @@ export function defineIsaOccupancyTool(ctx: Context, config: RepoPathConfig) {
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(_args, exec) {
-      const repo = resolve(resolveRepoPath(ctx, config))
-      const pathNote = ` — the resolved buckyball checkout is "${repo}" (config.repoPath override or the env-builder selection)`
+      const repo = resolve(resolveRepoPath(ctx, exec.agent!.id))
+      const pathNote = ` — the calling session's buckyball checkout is "${repo}"`
       const isaDir = join(repo, 'bb-tests/workloads/lib/bbhw/isa')
       if (!(await isDirectory(isaDir))) {
         throw new Error(`buckyball_isa_occupancy: ${isaDir} does not exist` + pathNote)
