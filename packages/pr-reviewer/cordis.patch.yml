@@ -1,9 +1,0 @@
-# Composition overlay installed by `dsh plugin add`. Mounts the buckyball PR
-# pre-submission review plugin (review playbook prompt section; no tools) into
-# a dsh profile.
-#
-# The live-repo path is resolved at use time from the calling session's
-# env-builder binding.
-- insert:
-    - id: pr-reviewer
-      name: '@dangosys/dsh-pr-reviewer'

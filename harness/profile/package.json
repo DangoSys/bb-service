@@ -1,0 +1,13 @@
+{
+  "name": "bloom-headless",
+  "private": true,
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-headless",
+        "@bloom/dsh-session-trace"
+      ]
+    }
+  }
+}

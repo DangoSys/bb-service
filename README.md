@@ -1,35 +1,42 @@
-# Harness
+# bloom-service
 
-This repository is built on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) and developed as plugins. All plugins live under `packages/`.
+Local model deployment and OpenAI-compatible vLLM inference service for Bloom.
 
-### Required environment
+This repository is dedicated to deploying and serving our own Bloom models locally—it does not proxy external APIs or other third-party models. By default, models are downloaded from [DangoSys/bloom](https://huggingface.co/DangoSys/bloom) and served locally via vLLM. It also provides the minimal headless DSH runtime in `harness/` used by Bloom's evaluation sandbox.
 
-Please install these before running the build script.
+## Quick Start
 
-```
-node >= 22
-pnpm >= 11
-python3 >= 3.8
-```
+1. Install the inference environment
 
-### Quick Build
-
-Clone the repo, copy `config.yml.example` to `config.yml` and fill in the required keys, then run `install-all.sh`. That script installs dependencies, builds deepseek-harness and registers our designed dsh plugins on the `web` profile.
-
-```sh
-git clone https://github.com/DangoSys/harness.git
-cd harness/
-cp config.yml.example config.yml
-# edit config.yml
-
-./tools/scripts/install-all.sh
+```bash
+./install.sh
 ```
 
-### Quick Activate
+2. Download the Bloom model from Hugging Face
 
-After a successful build, start the web profile through the launcher. `DEEPSEEK_API_KEY` is required.
-
-```sh
-cd harness/
-DEEPSEEK_API_KEY=sk-... ./dsh web
+```bash
+.venv/bin/hf download DangoSys/bloom --local-dir models/bloom
 ```
+
+3. Start the local vLLM service
+
+```bash
+.venv/bin/python main.py --model-dir models/bloom
+```
+
+When used as the `service/` submodule inside `bloom` with a local base checkpoint and LoRA adapter:
+
+```bash
+.venv/bin/python main.py --model-dir ../models/Qwen4-35B-A3B \
+  --adapter-dir ../models/Qwen4-35B-A3B-GRPO
+```
+
+4. Test the service from another terminal
+
+```bash
+curl -fsS http://127.0.0.1:8000/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"bloom","messages":[{"role":"user","content":"What is 51 times 39? Reply with only the integer."}],"chat_template_kwargs":{"enable_thinking":false},"temperature":0,"max_tokens":16}'
+```
+
+The response should contain `1989` in `choices[0].message.content`.
