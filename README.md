@@ -1,4 +1,4 @@
-# bloom-service
+# berth
 
 Local model deployment and OpenAI-compatible vLLM inference service for Bloom.
 
