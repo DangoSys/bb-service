@@ -2,11 +2,11 @@
 
 Local model deployment and OpenAI-compatible vLLM inference service for Bloom.
 
-This repository is dedicated to deploying and serving our own Bloom models locally—it does not proxy external APIs or other third-party models. By default, models are downloaded from [DangoSys/bloom](https://huggingface.co/DangoSys/bloom) and served locally via vLLM.
+This repository is dedicated to deploying and serving our own Bloom model locally—it does not proxy external APIs or other third-party models. The checkpoint is downloaded from [DangoSys/bloom](https://huggingface.co/DangoSys/bloom) into `models/bloom` and served locally via vLLM.
 
 ## Layout
 
-- `deploy/`: Local model download (`download.py`), inference environment setup (`install.sh`, `pyproject.toml`, `uv.lock`), and vLLM server launcher (`main.py`).
+- `deploy/`: Model download (`download.py`), inference environment setup (`install.sh`, `pyproject.toml`, `uv.lock`), and vLLM server launcher (`main.py`).
 - `harness/`: Minimal headless DSH runtime and session trace plugin used by Bloom's evaluation sandbox.
 
 ## Quick Start
@@ -17,7 +17,7 @@ This repository is dedicated to deploying and serving our own Bloom models local
 ./deploy/install.sh
 ```
 
-2. Download the Bloom model from Hugging Face (optional—`deploy/main.py` also downloads it automatically when `--model-dir` is omitted)
+2. Download the Bloom model from Hugging Face into `models/bloom`
 
 ```bash
 deploy/.venv/bin/python deploy/download.py
@@ -27,14 +27,6 @@ deploy/.venv/bin/python deploy/download.py
 
 ```bash
 deploy/.venv/bin/python deploy/main.py
-```
-
-When used as the `service/` submodule inside `bloom` with a local base checkpoint and LoRA adapter:
-
-```bash
-service/deploy/.venv/bin/python service/deploy/main.py \
-  --model-dir models/Qwen4-35B-A3B \
-  --adapter-dir models/Qwen4-35B-A3B-GRPO
 ```
 
 4. Test the service from another terminal
