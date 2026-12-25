@@ -6,7 +6,7 @@ import os
 import shlex
 from pathlib import Path
 
-from download import DEFAULT_MODEL_DIR, download_model
+from download import download_model
 
 
 def main():
@@ -38,9 +38,9 @@ def main():
             parser.error("Model path must be nonempty")
         base_model = Path(args.model_dir).resolve(strict=True)
     else:
-        if not args.dry_run and not (DEFAULT_MODEL_DIR / "config.json").is_file():
-            download_model(DEFAULT_MODEL_DIR)
-        base_model = DEFAULT_MODEL_DIR.resolve()
+        base_model = Path(__file__).resolve().parents[1] / "models/bloom"
+        if not args.dry_run and not (base_model / "config.json").is_file():
+            download_model()
     adapters = [Path(path).resolve(strict=True) for path in args.adapter_dir]
     if len({path.name for path in [base_model, *adapters]}) != len(adapters) + 1:
         parser.error("Each served model must have a distinct directory name")
