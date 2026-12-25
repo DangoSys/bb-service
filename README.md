@@ -11,22 +11,23 @@ This repository is dedicated to deploying and serving our own Bloom model locall
 
 ## Quick Start
 
-1. Install the inference environment
+1. Initialize the pinned DeepSeek Harness and install the inference environment from the repository root.
 
 ```bash
-./deploy/install.sh
+./install.sh
 ```
 
 2. Download the Bloom model from Hugging Face into `models/bloom`
 
 ```bash
-deploy/.venv/bin/python deploy/download.py
+cd deploy
+uv run python download.py
 ```
 
-3. Start the local vLLM service
+3. Start the local vLLM service from `deploy/`.
 
 ```bash
-deploy/.venv/bin/python deploy/main.py
+uv run python main.py
 ```
 
 4. Test the service from another terminal

@@ -2,9 +2,15 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
+git submodule update --init --depth 1 -- harness/thirdparty/deepseek-harness
+
+cd deploy
 uv sync --locked
 
 # The CUDA 13 wheel needs the forward compatibility libraries on our 575 drivers.
+if ! command -v nvidia-smi >/dev/null; then
+  exit 0
+fi
 driver="$(nvidia-smi --id=0 --query-gpu=driver_version --format=csv,noheader)"
 if [[ "$driver" == 575.* ]]; then
   package="$(mktemp)"
