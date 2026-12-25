@@ -1,0 +1,12 @@
+[project]
+name = "bloom-inference"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "tiktoken",
+    "transformers==5.27.0",
+    "vllm @ https://wheels.vllm.ai/a6768a2ac6de2f22e2f4e48140feda967ecb6cac/vllm-0.36.0rc1.dev420%2Bga6768a2ac-cp311-abi3-manylinux_2_28_x86_64.whl",
+]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]

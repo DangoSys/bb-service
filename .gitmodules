@@ -1,12 +1,3 @@
-[submodule "packages/singularity"]
-	path = packages/singularity
-	url = https://github.com/DangoSys/singularity.git
-[submodule "thirdparty/deepseek-harness"]
-	path = thirdparty/deepseek-harness
+[submodule "harness/thirdparty/deepseek-harness"]
+	path = harness/thirdparty/deepseek-harness
 	url = https://github.com/deepseek-ai/deepseek-harness.git
-[submodule ".dsh/skills"]
-	path = .dsh/skills
-	url = https://github.com/RuyiAI-Stack/skills.git
-[submodule "packages/collaboration"]
-	path = packages/collaboration
-	url = https://github.com/RuyiAI-Stack/dsh-osc.git

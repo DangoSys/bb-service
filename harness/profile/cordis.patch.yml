@@ -1,0 +1,5 @@
+- id: compaction-basic
+  config:
+    thresholdRatio: 0.85
+    headroomTokens: 16384
+    maxTokens: 12288
