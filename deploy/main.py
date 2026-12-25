@@ -1,4 +1,4 @@
-"""Serve a local Qwen4 checkpoint with explicitly selected LoRA adapters."""
+"""Serve a local Bloom checkpoint with optional LoRA adapters via vLLM."""
 
 import argparse
 import json
@@ -6,10 +6,19 @@ import os
 import shlex
 from pathlib import Path
 
+from download import download_model
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model-dir", required=True, help="Local base model directory")
+    parser.add_argument(
+        "--model-dir",
+        default=None,
+        help=(
+            "Local base model directory. Defaults to models/bloom and downloads "
+            "DangoSys/bloom from Hugging Face if not present."
+        ),
+    )
     parser.add_argument(
         "--adapter-dir",
         action="append",
@@ -22,9 +31,16 @@ def main():
         help="Print the vLLM command without starting the server",
     )
     args = parser.parse_args()
-    if not args.model_dir.strip() or any(not path.strip() for path in args.adapter_dir):
-        parser.error("Model and adapter paths must be nonempty")
-    base_model = Path(args.model_dir).resolve(strict=True)
+    if any(not path.strip() for path in args.adapter_dir):
+        parser.error("Adapter paths must be nonempty")
+    if args.model_dir is not None:
+        if not args.model_dir.strip():
+            parser.error("Model path must be nonempty")
+        base_model = Path(args.model_dir).resolve(strict=True)
+    else:
+        base_model = Path(__file__).resolve().parents[1] / "models/bloom"
+        if not args.dry_run and not (base_model / "config.json").is_file():
+            download_model()
     adapters = [Path(path).resolve(strict=True) for path in args.adapter_dir]
     if len({path.name for path in [base_model, *adapters]}) != len(adapters) + 1:
         parser.error("Each served model must have a distinct directory name")
