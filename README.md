@@ -6,7 +6,7 @@ This repository is dedicated to deploying and serving our own Bloom model locall
 
 ## Layout
 
-- `deploy/`: Model download (`download.py`), inference environment setup (`install.sh`, `pyproject.toml`, `uv.lock`), and vLLM server launcher (`main.py`).
+- `deploy/`: Model download (`download.py`), inference dependencies (`pyproject.toml`, `uv.lock`), and vLLM server launcher (`main.py`).
 - `harness/`: Minimal headless DSH runtime and session trace plugin used by Bloom's evaluation sandbox.
 
 ## Quick Start

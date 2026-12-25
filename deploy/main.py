@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 
-def main():
+if __name__ == "__main__":
     model_dir = (Path(__file__).resolve().parents[1] / "models/bloom").resolve(
         strict=True
     )
@@ -60,7 +60,3 @@ def main():
             filter(None, (str(compat), os.environ.get("LD_LIBRARY_PATH")))
         )
     os.execv(vllm, command)
-
-
-if __name__ == "__main__":
-    main()
